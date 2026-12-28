@@ -8,31 +8,23 @@ Du führst eine kleine Spielzeugfabrik in China und verdienst Geld mit Spielzeug
 
 ## Was das Spiel beinhaltet
 
-- Begehbare 3D-Fabrikhalle mit Spielfigur
-- Werkbank: Holzklötze und Spielzeugautos selbst herstellen
-- Rohstoffe: Holz und Kunststoff bestellen, Lieferung am nächsten Tag
-- Lager für Rohstoffe und fertige Spielzeuge
-- Aufträge mit Menge, Frist, Bezahlung und Strafe bei Verspätung
-- Saison-Aufträge mit Bonus
-- Maschinen: Säge (Klötze) und Spritzguss (Autos)
-- Fließbänder, die Spielzeug ins Lager bringen
-- Tagessystem mit Miete und Strom
-- Insolvenz, wenn das Geld zu weit ins Minus geht
-- Speichern und Laden im Browser
+- 3D-Fabrikhalle mit Kamera in der dritten Person, Animationen und Effekten
+- Spielzeuge: Holzklötze, Spielzeugautos, Teddybären, Roboter
+- Maschinen: Säge, Spritzguss, Nähautomat, Montageautomat, Verpacker und Fließbänder
+- Rohstoffe bestellen (Lieferung am nächsten Tag) und Lager
+- Aufträge mit Frist, auch mit Geschenkverpackung
+- Mitarbeiter: Arbeiter, Lagerist, Verkäufer
+- Forschung und Hallenerweiterung
+- Weihnachten und Neujahrsfest als Saison mit Bonus
+- Tag und Abend, Tageskosten, Insolvenz, Ton, automatisches Speichern
 
 ## Steuerung
 
 | Aktion | PC | Handy |
 |---|---|---|
-| Laufen | WASD oder Pfeiltasten | Pfeilknöpfe links |
-| Kamera drehen | Q / E | ⟲ ⟳ |
-| Herstellen (Werkbank) | K / L | Klotz / Auto |
-| Bestellen (Büro-PC) | H / J | Holz / Plastik |
-| Bauen | 1–3, dann F | 🔨 Bauen, dann ✔ Bauen |
-| Richtung drehen | R | ↻ |
-| Abreißen | X, dann F | 🔨 Bauen → Abreißen |
-| Baumodus beenden | Esc | ✖ Ende |
-
-## Stand
-
-Phase 1 (Grundprototyp). Mitarbeiter, weitere Maschinen, Forschung und Hallenerweiterung sind noch nicht enthalten.
+| Laufen | WASD (Shift: rennen) | Joystick |
+| Kamera | Maus ziehen, Q / E | wischen |
+| Benutzen / Bauen | F oder Leertaste | grüne Knöpfe unten |
+| Baumenü | B | 🔨 Bauen |
+| Bauteil drehen | R | ↻ Drehen |
+| Schließen | Esc | Fertig |
