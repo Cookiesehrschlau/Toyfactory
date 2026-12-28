@@ -1,8 +1,8 @@
 # Toy Factory – China
 
-## ▶️ [Hier spielen](https://cookiesehrschlau.github.io/toyfactory/)
+## ▶️ [Hier spielen](https://cookiesehrschlau.github.io/Toyfactory/)
 
-https://cookiesehrschlau.github.io/toyfactory/
+https://cookiesehrschlau.github.io/Toyfactory/
 
 Du führst eine kleine Spielzeugfabrik in China und verdienst Geld mit Spielzeug. Das Spiel läuft im Browser, am PC und am Handy.
 
