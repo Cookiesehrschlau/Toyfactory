@@ -14,6 +14,8 @@ Du führst eine kleine Spielzeugfabrik in China und verdienst Geld mit Spielzeug
 - Rohstoffe bestellen (Lieferung am nächsten Tag) und Lager
 - Aufträge mit Frist, auch mit Geschenkverpackung
 - Mitarbeiter: Arbeiter, Lagerist, Verkäufer
+- Fließbänder mit Kurven, Zusammenführungen und Weichen; Linie beim Laufen ziehen (Taste G oder "Linie ziehen")
+- 8 Kapitel, die nach und nach neue Teile freischalten
 - Forschung und Hallenerweiterung
 - Weihnachten und Neujahrsfest als Saison mit Bonus
 - Tag und Abend, Tageskosten, Insolvenz, Ton, automatisches Speichern
