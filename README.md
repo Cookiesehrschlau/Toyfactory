@@ -10,7 +10,8 @@ Du führst eine kleine Spielzeugfabrik in China und verdienst Geld mit Spielzeug
 
 - 3D-Fabrikhalle mit Kamera in der dritten Person, Animationen und Effekten
 - Spielzeuge: Holzklötze, Spielzeugautos, Teddybären, Roboter
-- Maschinen: Säge, Spritzguss, Nähautomat, Montageautomat, Verpacker und Fließbänder
+- Produktionsketten: Kunststoffschmelzer → Spritzguss bzw. Montageautomat über Fließband
+- Maschinen: Säge, Kunststoffschmelzer, Spritzguss, Nähautomat, Montageautomat, Verpacker und Fließbänder
 - Rohstoffe bestellen (Lieferung am nächsten Tag) und Lager
 - Aufträge mit Frist, auch mit Geschenkverpackung
 - Mitarbeiter: Arbeiter, Lagerist, Verkäufer
