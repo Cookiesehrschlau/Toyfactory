@@ -11,6 +11,8 @@ Du führst eine kleine Spielzeugfabrik in China und verdienst Geld mit Spielzeug
 - 3D-Fabrikhalle mit Kamera in der dritten Person, Animationen und Effekten
 - Wirtschaft: schwankende Preise und Nachfrage, Ruf, Kredit, Tagesbericht, Großaufträge
 - Mitarbeiter laufen sichtbar, sammeln Erfahrung und steigen auf
+- TÜV und Kontrolleur: ohne TÜV drohen Strafen und Beschlagnahme
+- Echte Schatten und Turbo-Einstellung pro Maschine
 - Hauptmenü mit 3 Speicherständen
 - Sachen anklicken öffnet ein Fenster (Werkbank, Regal, Lager, Maschinen)
 - Handarbeit: Rohstoffe und Spielzeuge selbst tragen; automatisch geht es nur mit Zuführer und Fließband
@@ -32,8 +34,8 @@ Du führst eine kleine Spielzeugfabrik in China und verdienst Geld mit Spielzeug
 | Aktion | PC | Handy |
 |---|---|---|
 | Laufen | WASD (Shift: rennen) | Joystick |
-| Kamera | Maus ziehen, Q / E | wischen |
-| Öffnen / Bauen | Anklicken oder F | Antippen |
+| Kamera | Maus ziehen, Q / C | wischen |
+| Öffnen / Bauen | Anklicken oder E | Antippen |
 | Bauteil wählen | 1–9, X abreißen | 🔨 Bauen |
 | Zoom / Menü | Mausrad / Esc | ⚙️ |
 | Baumenü | B | 🔨 Bauen |
