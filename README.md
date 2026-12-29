@@ -18,6 +18,7 @@ Du führst eine kleine Spielzeugfabrik in China und verdienst Geld mit Spielzeug
 - Handarbeit: Rohstoffe und Spielzeuge selbst tragen; automatisch geht es nur mit Zuführer und Fließband
 - Große Halle mit Minikarte, Lieferwagen, Deckenkran und Rauch
 - Neu: Holzzug und Stoffdrache mit mehrstufigen Ketten, Mechaniker, Mitarbeiter-Fähigkeiten, Musik
+- Abgerundete Modelle, weiche Schatten, Grafikstufe einstellbar; Maschinenführer; Tagesabschluss
 - Spielzeuge: Holzklötze, Spielzeugautos, Teddybären, Roboter
 - Produktionsketten: Kunststoffschmelzer → Spritzguss bzw. Montageautomat über Fließband
 - Maschinen: Säge, Kunststoffschmelzer, Spritzguss, Nähautomat, Montageautomat, Verpacker und Fließbänder

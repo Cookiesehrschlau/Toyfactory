@@ -6,7 +6,7 @@
 <title>Toy Factory – China</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;font:14px system-ui,sans-serif;background:#141a2b;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-canvas{width:100%;height:100%;display:block;touch-action:none}#map{position:fixed;right:10px;top:54px;width:150px;height:auto;border:1px solid #fff3;border-radius:8px}@media(max-width:600px),(max-height:480px){#map{width:90px;top:158px;left:8px;right:auto;bottom:auto}}
+canvas{width:100%;height:100%;display:block;touch-action:none}#map{position:fixed;right:10px;bottom:10px;width:150px;height:auto;border:1px solid #fff3;border-radius:8px}@media(max-width:600px),(max-height:480px){#map{width:90px!important;top:158px!important;left:8px;right:auto;bottom:auto!important}}
 .p{position:fixed;background:linear-gradient(#222a44ee,#151b2eee);border:1px solid #ffffff22;border-radius:12px;padding:9px 12px;box-shadow:0 4px 18px #0007}
 #hud{top:8px;left:8px;min-width:170px;font-size:13px}#hud b{font-size:16px;color:#ffd35c}
 #bar{height:5px;background:#fff2;border-radius:3px;margin:5px 0}#bar i{display:block;height:100%;background:#ffd35c;border-radius:3px}
@@ -44,10 +44,15 @@ body.menu #hud,body.menu #menu,body.menu #act,body.menu #info,body.menu #map,bod
 .touch #stick{opacity:.55;pointer-events:none}.touch #stick.on{opacity:1}
 .touch #win>div{max-height:88%}.touch #win button,.touch #panel button{min-height:44px}.touch .head button{min-width:52px}
 html,body{overscroll-behavior:none;touch-action:none}#win>div,#panel,#main{touch-action:pan-y}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 55%,#0007 100%)}
+body.menu #vig{display:none}
+#day{display:none;top:28%;left:50%;transform:translate(-50%,-50%);min-width:220px;text-align:center;line-height:1.7;z-index:6;border-color:#ffd35c88}body.menu #day{display:none!important}
+.touch #map{bottom:auto;top:110px}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="vig"></div>
 <div class="p" id="hud"></div>
 <div id="menu"></div>
 <div class="p" id="panel"></div>
@@ -55,6 +60,7 @@ html,body{overscroll-behavior:none;touch-action:none}#win>div,#panel,#main{touch
 <div class="p" id="info"></div>
 <div id="stick"><i></i></div>
 <div id="act"></div>
+<div id="day" class="p" onclick="this.style.display='none'"></div>
 <div id="win"><div><div class="head"><h2 id="wt"></h2><button onclick="closeWin()">✖</button></div><div class="prog" id="wp"><i></i></div><div id="wb"></div></div></div>
 <div id="main"></div>
 <canvas id="map" width="150" height="112"></canvas>
@@ -84,7 +90,7 @@ const handMax=()=>4;
 const inHand=k=>S.hand.filter(i=>i.toy===k&&!i.boxed).length;
 const DIRS=[[0,1],[1,0],[0,-1],[-1,0]]; // Winkel 0, 90, 180, 270 Grad
 const BENCH={x:8,z:5},DEPOT={x:17,z:5},PC={x:4,z:14},RAW={x:4,z:8};
-const ROLES={arbeiter:'Arbeiter',logistik:'Lagerist',verkauf:'Verkäufer',mechaniker:'Mechaniker'};
+const ROLES={arbeiter:'Arbeiter',logistik:'Lagerist',verkauf:'Verkäufer',mechaniker:'Mechaniker',bediener:'Maschinenführer'};
 const TRAITS={flink:'⚡ Flink (30 % schneller)',sparsam:'🪙 Genügsam (weniger Lohn)',geschickt:'✨ Geschickt (manchmal doppelt)',normal:'Solide'};
 const NAMES=['Li Wei','Wang Fang','Zhang Min','Chen Jie','Liu Yang','Zhao Lei','Huang Mei','Wu Tao','Sun Li','Xu Ning'];
 let slot=1,inMenu=true,playing=false,target=null,CAM=null,zoom=3.4;
@@ -117,9 +123,10 @@ function beep(f,d=.1,type='square',v=.04){if(muted)return;try{AC=AC||new AudioCo
 let music=true,noteT=0,step_=0;
 const SCALE=[262,294,330,392,440,523,587,659],TUNE=[0,2,4,3,2,-1,1,0,3,4,6,5,4,-1,2,-1,5,4,3,2,4,3,1,-1,0,1,2,4,3,-1,0,-1];
 function playMusic(dt){if(!music||muted||!AC||(noteT-=dt)>0)return;noteT=.34;const n=TUNE[step_%TUNE.length];if(n>=0)beep(SCALE[n],.5,'triangle',.022);if(step_%4===0)beep(SCALE[[0,3,4,3][(step_>>3)%4]]/2,.9,'sine',.03);step_++}
+function setQuality(v){hq=v;staticKey='';try{localStorage.setItem('toyfactory_hq',v?'1':'0')}catch(e){}ui()}
 function chime(){[660,880,1320].forEach((f,i)=>setTimeout(()=>beep(f,.15,'triangle',.08),i*90))}
 function burst(x,y,z,col,n=8,up=2){if(parts.length>160)return;for(let i=0;i<n;i++)parts.push({x,y,z,vx:rnd(-1,1),vy:rnd(.5,up),vz:rnd(-1,1),life:rnd(.4,1),col:col||[rnd(.3,1),rnd(.3,1),rnd(.3,1)],s:rnd(.03,.07)})}
-function smoke(x,y,z){if(parts.length>220)return;const g=rnd(.6,.85);parts.push({x:x+rnd(-.1,.1),y,z:z+rnd(-.1,.1),vx:rnd(-.15,.15),vy:rnd(.5,.9),vz:rnd(-.15,.15),life:rnd(1,2),col:[g,g,g],s:rnd(.04,.08),smoke:true})}
+function smoke(x,y,z){if(parts.length>220)return;const g=rnd(.6,.85);parts.push({x:x+rnd(-.1,.1),y,z:z+rnd(-.1,.1),vx:rnd(-.15,.15),vy:rnd(.5,.9),vz:rnd(-.15,.15),life:rnd(1,2),col:[g,g,g],s:rnd(.025,.05),smoke:true})}
 function float(text,x,y,z,color='#ffd35c'){const d=document.createElement('div');d.className='fl';d.textContent=text;d.style.color=color;document.body.appendChild(d);floats.push({d,x,y,z,life:1.6})}
 
 const has=(need,k=1)=>Object.entries(need).every(([m,n])=>S.mat[m]>=n*k);
@@ -190,6 +197,13 @@ function finishInspection(){ // Feierabend überspringt die Kontrolle nicht
   if(!S.insp){if(S.day<S.nextInsp)return;planInspection();if(!Object.values(S.tiles).some(isMachine))return;startInspection()}
   while(S.insp.q.length)checkMachine(S.insp.q.shift());endInspection();
 }
+function tend(){ // Fertiges ins Lager raeumen oder eine leere Maschine befuellen
+  const list=Object.values(S.tiles).filter(t=>isMachine(t)&&t.on);
+  const done=list.find(t=>t.ready);if(done){add(done.ready);if(done.type==='pack')S.packed++;done.ready=null;done.busy=false;ui();return true}
+  for(const t of list){t.inv=t.inv||{};let n=0;for(const[k,c]of Object.entries(BUILD[t.type].need))if(MAT[k])while((t.inv[k]||0)<c*2&&S.mat[k]>0){S.mat[k]--;t.inv[k]=(t.inv[k]||0)+1;n++}
+    if(n){ui();return true}}
+  return false;
+}
 function endDay(){
   finishInspection();
   const cost=upkeep(),interest=S.loan?15:0;S.money-=cost+interest;S.day++;S.t=0;newMarket();
@@ -199,6 +213,7 @@ function endDay(){
   const max=Math.min(4,2+Math.floor(S.day/3));while(S.orders.filter(o=>!o.special).length<max)S.orders.push(newOrder());
   if(season()&&!S.orders.some(o=>o.special))S.orders.unshift(specialOrder());
   newOffers();beep(330,.4,'sine',.1);
+  {const r=S.report,d=$('day');d.innerHTML=`<b>🌅 Tag ${S.day}${season()?' · 🎉 '+season():''}</b><div>Einnahmen <span style="color:#7dea9a">+${r.in} ¥</span></div><div>Ausgaben <span style="color:#ff8a7a">−${r.out} ¥</span></div><div>Ergebnis <b>${r.in-r.out} ¥</b></div>${got?`<div>📦 ${got} Rohstoffe geliefert</div>`:''}${late?`<div>⏰ ${late} Auftrag verpasst</div>`:''}`;d.style.display='block';msgT=0;clearTimeout(d.timer);d.timer=setTimeout(()=>d.style.display='none',6000)}
   say('Tag '+S.day+': Kosten −'+cost+' ¥'+(got?' · '+got+' Rohstoffe geliefert':'')+(late?' · '+late+' Auftrag verpasst':'')+(season()?' · 🎉 '+season()+': 50 % Bonus!':''));
   if(S.money<-100){S.over=true;$('end').style.display='grid';try{localStorage.removeItem(slotKey())}catch(e){}}else save();
   ui();
@@ -313,7 +328,8 @@ function sim(dt){
       if(w.role==='logistik'){
         const low=Object.keys(MAT).find(m=>{const used=Object.values(TOY).some(t=>t.need[m]&&(!t.tech||S.tech[t.tech]))||(m==='karton'&&S.tech.pack);return used&&S.mat[m]+(S.pending[m]||0)<5&&S.money>=priceOf(m)*5+50});
         if(low){order(low);gain()}
-      }else if(w.role==='mechaniker'){const e=Object.entries(S.tiles).find(([k,t])=>isMachine(t)&&tuvLeft(t)<=1&&S.money>=tuvPrice(t));if(e){buyTuv(e[0]);gain()}}else if(S.orders.some((o,j)=>deliver(j)))gain();
+      }else if(w.role==='bediener'){if(tend())gain()}
+      else if(w.role==='mechaniker'){const e=Object.entries(S.tiles).find(([k,t])=>isMachine(t)&&tuvLeft(t)<=1&&S.money>=tuvPrice(t));if(e){buyTuv(e[0]);gain()}}else if(S.orders.some((o,j)=>deliver(j)))gain();
     }
   });
 }
@@ -356,9 +372,9 @@ function ui(){
   if(panel==='orders')h='<b>Aufträge</b>'+S.orders.map((o,i)=>row(`${o.special?'⭐ GROSSAUFTRAG ':o.season?'🧧 ':''}${o.n}× ${TOY[o.toy].n}${o.boxed?' 🎁 verpackt':''}`,`${o.pay} ¥ · bis Ende Tag ${o.due}`,btn(`deliver(${i})`,`Liefern ${Math.min(count(o),o.n)}/${o.n}`,count(o)<o.n,'g'))).join('');
   if(panel==='build')h='<b>Bauen</b><small> · 8 ¥ Strom pro Maschine und Tag</small>'+Object.entries(BUILD).map(([k,b])=>{const early=b.lvl>S.lvl,locked=early||b.tech&&!S.tech[b.tech];return row(b.n,early?'🔒 ab Kapitel '+(b.lvl+1):locked?'🔒 Forschung: '+TECH[b.tech].n:b.toy?partText(b)+' → '+nameOf(b.toy):k==='zufuhr'?'holt Rohstoffe aus dem Regal aufs Band':k==='pack'?'Spielzeug + Karton → Geschenk':k==='weiche'?'verteilt auf bis zu 3 Bänder':'transportiert Spielzeug',btn(`pickTool('${k}')`,b.cost+' ¥',locked||S.money<b.cost))}).join('')+row('Abreißen','50 % zurück',btn("pickTool('weg')",'Wählen'));
   if(panel==='store')h='<b>Rohstoffe</b><small> · Lieferung am nächsten Tag</small>'+Object.entries(MAT).map(([k,m])=>row(`${m.n}: ${S.mat[k]}`,S.pending[k]?'unterwegs: '+S.pending[k]:'',btn(`order('${k}')`,`+5 · ${priceOf(k)*5} ¥ ${trend(S.market[k]||1)}`,S.money<priceOf(k)*5))).join('')+'<br><b>Fertige Spielzeuge</b>'+Object.entries(TOY).map(([k,t])=>row(t.n,`lose ${S.stock[k]||0} · verpackt ${S.boxed[k]||0}`,'')).join('');
-  if(panel==='staff')h='<b>Mitarbeiter</b> '+S.staff.length+'/4'+S.staff.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${TRAITS[w.trait||'normal']} · ${w.wage} ¥/Tag · Erfahrung ${w.skill>=5?'max':(w.xp||0)+'/'+w.skill*8}`,(w.role==='arbeiter'?btn(`job(${i})`,TOY[w.toy].n):'')+' '+btn(`fire(${i})`,'✖'))).join('')+'<br><br><b>Bewerber</b>'+S.offers.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${TRAITS[w.trait||'normal']} · ${w.wage} ¥/Tag · ${w.role==='mechaniker'?'kümmert sich um den TÜV':w.role==='arbeiter'?'stellt Spielzeug her':w.role==='logistik'?'bestellt Rohstoffe nach':'liefert Aufträge aus'}`,btn(`hire(${i})`,w.wage*2+' ¥',S.staff.length>=4||S.money<w.wage*2,'g'))).join('');
+  if(panel==='staff')h='<b>Mitarbeiter</b> '+S.staff.length+'/4'+S.staff.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${TRAITS[w.trait||'normal']} · ${w.wage} ¥/Tag · Erfahrung ${w.skill>=5?'max':(w.xp||0)+'/'+w.skill*8}`,(w.role==='arbeiter'?btn(`job(${i})`,TOY[w.toy].n):'')+' '+btn(`fire(${i})`,'✖'))).join('')+'<br><br><b>Bewerber</b>'+S.offers.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${TRAITS[w.trait||'normal']} · ${w.wage} ¥/Tag · ${w.role==='mechaniker'?'kümmert sich um den TÜV':w.role==='bediener'?'befüllt und leert Maschinen':w.role==='arbeiter'?'stellt Spielzeug her':w.role==='logistik'?'bestellt Rohstoffe nach':'liefert Aufträge aus'}`,btn(`hire(${i})`,w.wage*2+' ¥',S.staff.length>=4||S.money<w.wage*2,'g'))).join('');
   if(panel==='tech')h='<b>Forschung & Ausbau</b>'+Object.entries(TECH).map(([k,t])=>row(t.n,t.d,S.tech[k]?'✅':btn(`research('${k}')`,t.c+' ¥',S.money<t.c,'g'))).join('');
-  if(panel==='opt')h='<b>Optionen</b>'+row('Ton','',btn('muted=!muted;ui()',muted?'Aus':'An'))+row('Musik','',btn('music=!music;ui()',music?'An':'Aus'))+row('Feierabend','Sofort zum nächsten Tag',btn('endDay()','Schlafen'))+row('Hauptmenü','Speichert und pausiert',btn('showMain()','Menü'))+row('Speichern','Passiert auch automatisch',btn("save();say('Gespeichert.')",'Speichern'))+'';
+  if(panel==='opt')h='<b>Optionen</b>'+row('Grafik','Niedrig, falls es ruckelt',btn("setQuality(!hq)",hq?'Hoch':'Niedrig'))+row('Ton','',btn('muted=!muted;ui()',muted?'Aus':'An'))+row('Musik','',btn('music=!music;ui()',music?'An':'Aus'))+row('Feierabend','Sofort zum nächsten Tag',btn('endDay()','Schlafen'))+row('Hauptmenü','Speichert und pausiert',btn('showMain()','Menü'))+row('Speichern','Passiert auch automatisch',btn("save();say('Gespeichert.')",'Speichern'))+'';
   if(h!==lastHtml&&!holding){$('panel').innerHTML=lastHtml=h}
   $('panel').style.display=panel?'block':'none';
   hud();
@@ -433,7 +449,7 @@ void main(){vl=lm*vec4(p,1.);vp=p;vn=n;vc=c;ve=e;gl_Position=m*vec4(p,1.);}`));
 gl.attachShader(pr,shader(gl.FRAGMENT_SHADER,`precision highp float;varying vec3 vp,vn,vc;varying float ve;varying vec4 vl;uniform sampler2D sm;
 float hash(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
 float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),b=mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y);return mix(a,b,f.z);}
-float lit(){vec3 q=vl.xyz*.5+.5;if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.;float s=0.;for(int i=0;i<2;i++)for(int j=0;j<2;j++){vec4 t=texture2D(sm,q.xy+(vec2(i,j)-.5)/1024.);s+=step(q.z-.004,dot(t,vec4(1.,1./255.,1./65025.,1./16581375.)));}return s/4.;}
+float lit(){vec3 q=vl.xyz*.5+.5;if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.;float s=0.;for(int i=0;i<3;i++)for(int j=0;j<3;j++){vec4 t=texture2D(sm,q.xy+(vec2(i,j)-1.)/1100.);s+=step(q.z-.004,dot(t,vec4(1.,1./255.,1./65025.,1./16581375.)));}return s/9.;}
 uniform vec3 sun,sky,eye,me,fog;uniform float night;
 void main(){vec3 n=normalize(vn);
  vec3 light=mix(vec3(.30,.27,.30),sky,n.y*.5+.5)*.75+vec3(1.,.93,.8)*max(dot(n,sun),0.)*(.72-.35*night)*lit();
@@ -442,7 +458,9 @@ void main(){vec3 n=normalize(vn);
  float grain=.9+.13*noise(vp*7.)+.07*noise(vp*31.);if(vp.y<.01&&n.y>.9)grain*=.82+.32*noise(vp*.8);
  vec3 col=vc*grain*light;
  vec3 v=normalize(eye-vp);col+=pow(max(dot(n,normalize(sun+v)),0.),32.)*.13;
+ if(n.y<.9)col*=mix(.7,1.,clamp(vp.y*2.4,0.,1.));
  col=mix(col,vc,ve);
+ col=mix(vec3(dot(col,vec3(.3,.59,.11))),col,1.12);col=col*(1.06-.06*col);
  col=mix(col,fog,clamp((length(eye-vp)-18.)/36.,0.,.75));
  gl_FragColor=vec4(pow(col,vec3(.95)),1.);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
@@ -452,7 +470,7 @@ const dpr_=gl.createProgram();
 gl.attachShader(dpr_,shader(gl.VERTEX_SHADER,'attribute vec3 p;uniform mat4 lm;void main(){gl_Position=lm*vec4(p,1.);}'));
 gl.attachShader(dpr_,shader(gl.FRAGMENT_SHADER,'precision highp float;void main(){vec4 e=fract(gl_FragCoord.z*vec4(1.,255.,65025.,16581375.));gl_FragColor=e-e.yzww*vec4(1./255.,1./255.,1./255.,0.);}'));
 gl.linkProgram(dpr_);
-const SM=1024,smTex=gl.createTexture(),smFb=gl.createFramebuffer(),smRb=gl.createRenderbuffer();
+const SM=TOUCH?1024:2048,smTex=gl.createTexture(),smFb=gl.createFramebuffer(),smRb=gl.createRenderbuffer();
 gl.bindTexture(gl.TEXTURE_2D,smTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,SM,SM,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
 for(const[a,v]of[[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,v);
 gl.bindRenderbuffer(gl.RENDERBUFFER,smRb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,SM,SM);
@@ -476,14 +494,26 @@ function turn(a,i,j){const c=Math.cos(a),s=Math.sin(a);for(let k=0;k<3;k++){cons
 const ry=a=>turn(a,6,0),rx=a=>turn(a,3,6),rz=a=>turn(a,0,3);
 function vert(p,n,c,e){G.v(T[0]*p[0]+T[3]*p[1]+T[6]*p[2]+T[9],T[1]*p[0]+T[4]*p[1]+T[7]*p[2]+T[10],T[2]*p[0]+T[5]*p[1]+T[8]*p[2]+T[11],T[0]*n[0]+T[3]*n[1]+T[6]*n[2],T[1]*n[0]+T[4]*n[1]+T[7]*n[2],T[2]*n[0]+T[5]*n[1]+T[8]*n[2],c,e)}
 const FACES=[0,1,2].flatMap(a=>[-1,1].map(s=>{const u=(a+1)%3,v=(a+2)%3,n=[0,0,0];n[a]=s;return{n,q:[[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]].map(([i,j])=>{const p=[0,0,0];p[a]=s;p[u]=i;p[v]=j;return p})}}));
+let hq=true;
+const CORNERS=[];for(const x of[-1,1])for(const y of[-1,1])for(const z of[-1,1])CORNERS.push([x,y,z]);
+const AXN=[[1,0,0],[0,1,0],[0,0,1]],BEV=[];
+{const id=c=>(c[0]>0?4:0)+(c[1]>0?2:0)+(c[2]>0?1:0),quad=(a,b,c,d)=>BEV.push(a,b,c,a,c,d);
+ for(let i=0;i<3;i++){const u=(i+1)%3,v=(i+2)%3;
+  for(const s of[-1,1]){const q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const c=[0,0,0];c[i]=s;c[u]=a;c[v]=b;return[id(c),i]});quad(...q)}
+  for(const su of[-1,1])for(const sv of[-1,1]){const at=k=>{const c=[0,0,0];c[i]=k;c[u]=su;c[v]=sv;return id(c)};quad([at(-1),u],[at(1),u],[at(1),v],[at(-1),v])}}
+ for(let k=0;k<8;k++)BEV.push([k,0],[k,1],[k,2])}
 function box(x,y,z,w,h,d,c,e=0){ // Mittelpunkt
+  const m=Math.min(w,h,d);
+  if(hq&&m>.065){const r=Math.min(.05,m*.24),half=[w/2,h/2,d/2],pos=[x,y,z];
+    for(const[k,a]of BEV){const q=CORNERS[k],p=[0,1,2].map(i=>pos[i]+q[i]*(half[i]-(i===a?0:r))),n=[0,0,0];n[a]=q[a];vert(p,n,c,e)}return}
   for(const f of FACES)for(const p of f.q)vert([x+p[0]*w/2,y+p[1]*h/2,z+p[2]*d/2],f.n,c,e)}
 function cyl(x,y,z,r,h,c,seg=12,e=0,r2=r){ // Mittelpunkt, stehend
+  if(hq)seg=Math.round(seg*1.5);
   for(let i=0;i<seg;i++){const a=i/seg*2*PI,b=(i+1)/seg*2*PI,A=[Math.sin(a),Math.cos(a)],B=[Math.sin(b),Math.cos(b)];
     const p=(q,rr,yy)=>[x+q[0]*rr,y+yy,z+q[1]*rr],n=q=>[q[0],0,q[1]];
     vert(p(A,r,-h/2),n(A),c,e);vert(p(B,r,-h/2),n(B),c,e);vert(p(B,r2,h/2),n(B),c,e);vert(p(A,r,-h/2),n(A),c,e);vert(p(B,r2,h/2),n(B),c,e);vert(p(A,r2,h/2),n(A),c,e);
     vert([x,y+h/2,z],[0,1,0],c,e);vert(p(A,r2,h/2),[0,1,0],c,e);vert(p(B,r2,h/2),[0,1,0],c,e)}}
-function ball(x,y,z,r,c,e=0,sy=1){const S_=10,R=7,pt=(i,j)=>{const a=i/S_*2*PI,b=j/R*PI-PI/2;return[Math.cos(b)*Math.sin(a),Math.sin(b),Math.cos(b)*Math.cos(a)]};
+function ball(x,y,z,r,c,e=0,sy=1){const S_=hq?14:10,R=hq?10:7,pt=(i,j)=>{const a=i/S_*2*PI,b=j/R*PI-PI/2;return[Math.cos(b)*Math.sin(a),Math.sin(b),Math.cos(b)*Math.cos(a)]};
   for(let i=0;i<S_;i++)for(let j=0;j<R;j++){const q=[pt(i,j),pt(i+1,j),pt(i+1,j+1),pt(i,j+1)];for(const k of[0,1,2,0,2,3])vert([x+q[k][0]*r,y+q[k][1]*r*sy,z+q[k][2]*r],q[k],c,e)}}
 function shadow(x,z,r,y=.006){return;for(let i=0;i<14;i++){const a=i/14*2*PI,b=(i+1)/14*2*PI;for(const p of[[x,y,z],[x+Math.sin(a)*r,y,z+Math.cos(a)*r],[x+Math.sin(b)*r,y,z+Math.cos(b)*r]])vert(p,[0,1,0],[.16,.14,.15],.0)}}
 const RED=[.72,.17,.13],GOLD=[.98,.76,.18],DARK=[.16,.17,.2],STEEL=[.62,.65,.7],WOOD=[.55,.34,.17],CREAM=[.9,.84,.7];
@@ -785,7 +815,7 @@ function showMain(help){
   $('main').innerHTML='<div><h1>🏭 Toy Factory</h1><div>China · Deine Spielzeugfabrik</div>'+(playing&&!S.over?'<button class="g big" data-m="hideMain()">▶ Weiterspielen</button>':'')+
   (help?'<div class="row"><div><b>PC</b><small>WASD laufen · Shift rennen · Maus ziehen dreht die Kamera · Mausrad Zoom<br>Klick auf Sachen oder E: Fenster öffnen · Q/C Kamera<br>1–9 Bauteil wählen, dann klicken · R drehen · G Linie ziehen · X abreißen · Esc zurück/Menü</small><b>Handy</b><small>Links Daumen auflegen und ziehen = laufen (ganz außen = rennen) · rechts wischen = Kamera · zwei Finger = Zoom · Sachen oder Boden antippen = hinlaufen</small></div></div>':'')+
   [1,2,3].map(n=>{const d=readSlot(n);return row(`Speicherstand ${n}`,d?`Tag ${d.day} · ${d.money} ¥ · Kapitel ${(d.lvl||0)+1}`:'leer',d?`<button class="g" data-m="startSlot(${n})">Laden</button> <button data-m="delSlot(${n})">🗑</button>`:`<button class="g" data-m="startSlot(${n},true)">Neues Spiel</button>`)}).join('')+
-  `<button class="big" data-m="showMain(${!help})">❔ Steuerung</button><button class="big" data-m="muted=!muted;showMain(${!!help})">${muted?'🔇 Ton aus':'🔊 Ton an'}</button></div><div style="position:fixed;left:10px;bottom:8px;font-size:12px;color:#aab3d0">v4.0</div>`;
+  `<button class="big" data-m="showMain(${!help})">❔ Steuerung</button><button class="big" data-m="muted=!muted;showMain(${!!help})">${muted?'🔇 Ton aus':'🔊 Ton an'}</button></div><div style="position:fixed;left:10px;bottom:8px;font-size:12px;color:#aab3d0">v5.0</div>`;
   $('main').style.display='flex';
 }
 function hideMain(){inMenu=false;$('main').style.display='none';document.body.classList.remove('menu');ui()}
@@ -798,5 +828,6 @@ function delSlot(n){if(!confirm('Speicherstand '+n+' wirklich löschen?'))return
 $('main').addEventListener('click',e=>{const m=e.target.dataset.m;if(m)new Function(m)()});
 function esc(){if(win)return closeWin();if(tool||panel){tool=null;line=false;panel=null;return ui()}showMain()}
 try{const old=localStorage.getItem('toyfactory3');if(old&&!localStorage.getItem('toyfactory3_1'))localStorage.setItem('toyfactory3_1',old)}catch(e){}
+hq=!TOUCH;try{const v=localStorage.getItem('toyfactory_hq');if(v!==null)hq=v==='1'}catch(e){}
 S=fresh();newOffers();S.orders=[newOrder(),newOrder()];showMain();requestAnimationFrame(loop);
 </script></body></html>
