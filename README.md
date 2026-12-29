@@ -9,6 +9,8 @@ Du führst eine kleine Spielzeugfabrik in China und verdienst Geld mit Spielzeug
 ## Was das Spiel beinhaltet
 
 - 3D-Fabrikhalle mit Kamera in der dritten Person, Animationen und Effekten
+- Handarbeit: Rohstoffe und Spielzeuge selbst tragen; automatisch geht es nur mit Zuführer und Fließband
+- Große Halle mit Minikarte, Lieferwagen, Deckenkran und Rauch
 - Spielzeuge: Holzklötze, Spielzeugautos, Teddybären, Roboter
 - Produktionsketten: Kunststoffschmelzer → Spritzguss bzw. Montageautomat über Fließband
 - Maschinen: Säge, Kunststoffschmelzer, Spritzguss, Nähautomat, Montageautomat, Verpacker und Fließbänder

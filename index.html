@@ -6,7 +6,7 @@
 <title>Toy Factory – China</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden;font:14px system-ui,sans-serif;background:#141a2b;color:#fff;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-canvas{width:100%;height:100%;display:block;touch-action:none}
+canvas{width:100%;height:100%;display:block;touch-action:none}#map{position:fixed;right:10px;top:54px;width:150px;height:auto;border:1px solid #fff3;border-radius:8px}@media(max-width:600px),(max-height:480px){#map{width:90px;top:158px;left:8px;right:auto;bottom:auto}}
 .p{position:fixed;background:linear-gradient(#222a44ee,#151b2eee);border:1px solid #ffffff22;border-radius:12px;padding:9px 12px;box-shadow:0 4px 18px #0007}
 #hud{top:8px;left:8px;min-width:170px;font-size:13px}#hud b{font-size:16px;color:#ffd35c}
 #bar{height:5px;background:#fff2;border-radius:3px;margin:5px 0}#bar i{display:block;height:100%;background:#ffd35c;border-radius:3px}
@@ -26,7 +26,7 @@ button:active{transform:translateY(2px)}button:disabled{background:#4a5068;color
 .touch #info{bottom:auto;top:160px;font-size:12px}
 .fl{position:fixed;transform:translate(-50%,-50%);font-weight:800;text-shadow:0 2px 4px #000;pointer-events:none;white-space:nowrap}
 #end{position:fixed;inset:0;background:#000d;display:none;place-content:center;text-align:center;font-size:24px;z-index:9}
-@media(max-width:600px){#menu{max-width:180px}#hud{font-size:11px;min-width:130px}#panel{top:150px;max-height:calc(100% - 300px)}.touch #msg{top:auto;bottom:160px}.touch #info{top:156px}}
+@media(max-width:600px){#menu{max-width:180px}#hud{font-size:11px;min-width:130px}#panel{top:150px;max-height:calc(100% - 300px)}.touch #msg{top:auto;bottom:160px}.touch #info{top:236px}}
 @media(max-height:480px){#msg,.touch #msg{top:auto;bottom:62px}.touch #info{top:auto;bottom:10px}#panel{top:52px;max-height:calc(100% - 70px)}}
 </style>
 </head>
@@ -39,39 +39,42 @@ button:active{transform:translateY(2px)}button:disabled{background:#4a5068;color
 <div class="p" id="info"></div>
 <div id="stick"><i></i></div>
 <div id="act"></div>
+<canvas id="map" width="150" height="112"></canvas>
 <div id="end"><div>Insolvenz!<br>Deine Fabrik ist pleite.<br><br><button onclick="newGame()">Neu starten</button></div></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const DAY=180,PI=Math.PI,SAVE='toyfactory2';
+const DAY=180,PI=Math.PI,SAVE='toyfactory3';
 const MAT={holz:{n:'Holz',price:4,col:[.72,.5,.28]},plastik:{n:'Kunststoff',price:6,col:[.3,.7,.9]},stoff:{n:'Stoff',price:7,col:[.9,.5,.7]},chip:{n:'Elektronik',price:12,col:[.2,.7,.35]},karton:{n:'Karton',price:2,col:[.7,.55,.35]}};
 const TOY={klotz:{n:'Holzklotz',need:{holz:1},pay:13},auto:{n:'Spielzeugauto',need:{plastik:1},pay:22,tech:'auto'},teddy:{n:'Teddybär',need:{stoff:2},pay:42,tech:'teddy'},robo:{n:'Roboter',need:{plastik:2,chip:1},pay:80,tech:'robo'}};
-const BUILD={band:{n:'Fließband',cost:10,lvl:2},weiche:{n:'Weiche',cost:40,lvl:3},saege:{n:'Säge',lvl:2,cost:120,toy:'klotz',time:6,col:[.95,.62,.12]},schmelz:{n:'Kunststoffschmelzer',cost:160,toy:'masse',need:{plastik:1},time:4,col:[.9,.36,.14],tech:'auto'},spritz:{n:'Spritzguss',parts:1,need:{},cost:220,toy:'auto',time:8,col:[.15,.5,.9],tech:'auto'},naeh:{n:'Nähautomat',cost:320,toy:'teddy',time:9,col:[.82,.3,.62],tech:'teddy'},montage:{n:'Montageautomat',parts:2,need:{chip:1},cost:500,toy:'robo',time:11,col:[.2,.68,.6],tech:'robo'},pack:{n:'Verpacker',cost:250,time:3,col:[.55,.38,.85],tech:'pack'}};
+const BUILD={band:{n:'Fließband',cost:10,lvl:2},zufuhr:{n:'Zuführer',cost:60,lvl:2,col:[.85,.5,.12]},weiche:{n:'Weiche',cost:40,lvl:3},saege:{n:'Säge',lvl:2,need:{holz:1},cost:120,toy:'klotz',time:6,col:[.95,.62,.12]},schmelz:{n:'Kunststoffschmelzer',cost:160,toy:'masse',need:{plastik:1},time:4,col:[.9,.36,.14],tech:'auto'},spritz:{n:'Spritzguss',need:{masse:1},cost:220,toy:'auto',time:8,col:[.15,.5,.9],tech:'auto'},naeh:{n:'Nähautomat',need:{stoff:2},cost:320,toy:'teddy',time:9,col:[.82,.3,.62],tech:'teddy'},montage:{n:'Montageautomat',need:{masse:2,chip:1},cost:500,toy:'robo',time:11,col:[.2,.68,.6],tech:'robo'},pack:{n:'Verpacker',need:{karton:1},cost:250,time:3,col:[.55,.38,.85],tech:'pack'}};
 const TECH={auto:{n:'Kunststoffverarbeitung',d:'Spielzeugautos + Spritzguss',c:150},pack:{n:'Geschenkverpackung',d:'Verpacker: verpackte Ware bringt 40 % mehr',c:200},teddy:{n:'Textilwerkstatt',d:'Teddybären + Nähautomat',c:350},band:{n:'Schnelle Bänder',d:'Fließbänder doppelt so schnell',c:250},turbo:{n:'Turbomotoren',d:'Maschinen 35 % schneller',c:450},robo:{n:'Elektronik',d:'Roboter + Montageautomat',c:700},halle:{n:'Hallenerweiterung',d:'Deutlich mehr Platz zum Bauen',c:600}};
 const GOALS=[
- {t:'Stelle 4 Holzklötze an der Werkbank her',v:()=>S.made,n:4,r:30,u:''},
+ {t:'Baue 4 Holzklötze und trag sie ins Lager',v:()=>S.made,n:4,r:30,u:''},
  {t:'Liefere deinen ersten Auftrag aus',v:()=>S.done,n:1,r:80,u:'Fließband und Säge'},
- {t:'Bring 6 Teile per Fließband ins Lager',v:()=>S.via,n:6,r:150,u:'Weiche und Forschung'},
- {t:'Kette bauen: Schmelzer → Band → Spritzguss → Lager, 8 Autos',v:()=>S.viaBy.auto||0,n:8,r:200,u:'Personal'},
+ {t:'Automatisiere: Zuführer → Band → Säge → Band → Lager (6 Stück)',v:()=>S.via,n:6,r:150,u:'Weiche und Forschung'},
+ {t:'Zuführer → Schmelzer → Spritzguss → Lager, 8 Autos per Band',v:()=>S.viaBy.auto||0,n:8,r:200,u:'Personal'},
  {t:'Stelle einen Mitarbeiter ein',v:()=>S.staff.length,n:1,r:100,u:''},
  {t:'Verpacke 6 Spielzeuge mit dem Verpacker',v:()=>S.packed,n:6,r:250,u:''},
  {t:'Schließe 10 Aufträge ab',v:()=>S.done,n:10,r:400,u:''},
  {t:'Bring 3 Roboter per Band ins Lager',v:()=>S.viaBy.robo||0,n:3,r:1000,u:''}];
 const isBelt=t=>!!t&&(t.type==='band'||t.type==='weiche');
 function goals(){const g=GOALS[S.lvl];if(!g||g.v()<g.n)return;S.lvl++;S.money+=g.r;chime();burst(S.px,2,S.pz,null,40,4);say('🏆 Kapitel '+S.lvl+' geschafft! +'+g.r+' ¥'+(g.u?' · Neu: '+g.u:''));ui()}
-const needOf=b=>b.need||TOY[b.toy].need;
-const partText=b=>[b.parts?b.parts+'× Plastikmasse (per Band)':'',needText(needOf(b))].filter(Boolean).join(' + ');
+const nameOf=k=>MAT[k]?MAT[k].n:TOY[k]?TOY[k].n:'Plastikmasse';
+const partText=b=>Object.entries(b.need).map(([k,n])=>n+'× '+nameOf(k)).join(' + ');
+const handMax=()=>4;
+const inHand=k=>S.hand.filter(i=>i.toy===k&&!i.boxed).length;
 const DIRS=[[0,1],[1,0],[0,-1],[-1,0]]; // Winkel 0, 90, 180, 270 Grad
-const BENCH={x:4,z:3},DEPOT={x:11,z:3},PC={x:4,z:9};
+const BENCH={x:8,z:5},DEPOT={x:17,z:5},PC={x:4,z:14},RAW={x:4,z:8};
 const ROLES={arbeiter:'Arbeiter',logistik:'Lagerist',verkauf:'Verkäufer'};
 const NAMES=['Li Wei','Wang Fang','Zhang Min','Chen Jie','Liu Yang','Zhao Lei','Huang Mei','Wu Tao','Sun Li','Xu Ning'];
 let S,tool=null,rot=0,keys={},craft=null,panel=null,parts=[],floats=[],muted=false,staticKey='';
 let yaw=0,pitch=.32,face=0,walk=0,speedNow=0,stick=[0,0],swing=0;
-const hallW=()=>S.tech.halle?22:16,hallH=()=>S.tech.halle?18:13;
+const hallW=()=>S.tech.halle?34:24,hallH=()=>S.tech.halle?26:18;
 const rnd=(a,b)=>a+Math.random()*(b-a),pick1=a=>a[Math.floor(Math.random()*a.length)];
 
 // ---------- Spiellogik ----------
-function fresh(){return{money:350,day:1,t:0,mat:{holz:8,plastik:0,stoff:0,chip:0,karton:0},stock:{},boxed:{},pending:{},orders:[],tiles:{},tech:{},staff:[],offers:[],px:7.5,pz:6.5,done:0,earned:0,over:false,lvl:0,made:0,via:0,viaBy:{},packed:0}}
+function fresh(){return{money:350,day:1,t:0,mat:{holz:8,plastik:0,stoff:0,chip:0,karton:0},stock:{},boxed:{},pending:{},orders:[],tiles:{},tech:{},staff:[],offers:[],px:8.5,pz:8.5,hand:[],bench:[],done:0,earned:0,over:false,lvl:0,made:0,via:0,viaBy:{},packed:0}}
 const season=()=>S.day%5===0?((S.day/5)%2?'Weihnachten':'Neujahrsfest'):null;
 function newOrder(){
   const types=Object.keys(TOY).filter(k=>!TOY[k].tech||S.tech[TOY[k].tech]);
@@ -82,7 +85,7 @@ function newOrder(){
   return{toy,n,boxed,due:S.day+2+(TOY[toy].tech?1:0),pay:Math.round(n*TOY[toy].pay*(boxed?1.4:1.15)*(sn?1.5:1)),season:sn};
 }
 function newOffers(){S.offers=Array.from({length:3},()=>{const skill=1+Math.floor(Math.random()*3),role=pick1(Object.keys(ROLES));return{name:pick1(NAMES),role,skill,wage:12+skill*10,toy:'klotz',p:0,shirt:[rnd(.2,.9),rnd(.3,.8),rnd(.3,.9)]}})}
-function newGame(){S=fresh();newOffers();S.orders=[newOrder(),newOrder()];craft=null;tool=null;panel=null;parts=[];$('end').style.display='none';say('Willkommen! Geh zur Werkbank und baue deine ersten Holzklötze.');ui()}
+function newGame(){S=fresh();newOffers();S.orders=[newOrder(),newOrder()];craft=null;tool=null;panel=null;parts=[];$('end').style.display='none';say('Willkommen! Hol Holz aus dem Rohstoffregal und bau an der Werkbank.');ui()}
 function save(){try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem(SAVE));if(d&&d.tiles&&!d.over){S=Object.assign({lvl:0,made:0,via:0,viaBy:{},packed:0},d);say('Spielstand geladen – Tag '+S.day);return true}}catch(e){}return false}
 
@@ -92,14 +95,25 @@ let AC;
 function beep(f,d=.1,type='square',v=.04){if(muted)return;try{AC=AC||new AudioContext();const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
 function chime(){[660,880,1320].forEach((f,i)=>setTimeout(()=>beep(f,.15,'triangle',.08),i*90))}
 function burst(x,y,z,col,n=8,up=2){if(parts.length>160)return;for(let i=0;i<n;i++)parts.push({x,y,z,vx:rnd(-1,1),vy:rnd(.5,up),vz:rnd(-1,1),life:rnd(.4,1),col:col||[rnd(.3,1),rnd(.3,1),rnd(.3,1)],s:rnd(.03,.07)})}
+function smoke(x,y,z){if(parts.length>220)return;const g=rnd(.6,.85);parts.push({x:x+rnd(-.1,.1),y,z:z+rnd(-.1,.1),vx:rnd(-.15,.15),vy:rnd(.5,.9),vz:rnd(-.15,.15),life:rnd(1,2),col:[g,g,g],s:rnd(.04,.08),smoke:true})}
 function float(text,x,y,z,color='#ffd35c'){const d=document.createElement('div');d.className='fl';d.textContent=text;d.style.color=color;document.body.appendChild(d);floats.push({d,x,y,z,life:1.6})}
 
 const has=(need,k=1)=>Object.entries(need).every(([m,n])=>S.mat[m]>=n*k);
 const take=(need,k=1)=>{for(const[m,n]of Object.entries(need))S.mat[m]-=n*k};
-function add(item){const s=item.boxed?S.boxed:S.stock;s[item.toy]=(s[item.toy]||0)+1}
+function add(item){if(MAT[item.toy]){S.mat[item.toy]++;return}const s=item.boxed?S.boxed:S.stock;s[item.toy]=(s[item.toy]||0)+1}
 const count=o=>((o.boxed?S.boxed:S.stock)[o.toy]||0);
+function grab(m){if(S.hand.length>=handMax())return say('Deine Hände sind voll.');if(S.mat[m]<1)return say('Kein '+MAT[m].n+' im Regal – bestelle am Büro-PC.');S.mat[m]--;S.hand.push({toy:m});beep(420,.06);ui()}
+function store(){let n=0;for(const i of S.hand){add(i);if(TOY[i.toy])n++}S.hand=[];S.made+=n;if(n)float('+'+n+' ins Lager',DEPOT.x+.5,1.9,DEPOT.z+.5,'#8f8');beep(700,.1,'triangle',.08);ui()}
+function benchTake(){while(S.bench.length&&S.hand.length<handMax())S.hand.push(S.bench.shift());beep(500,.06);ui()}
+function dropAll(){for(const i of S.hand)add(i);S.hand=[];say('Alles zurückgelegt.');ui()}
+const wants=(t,k)=>{const b=BUILD[t.type];return!!(b.need&&b.need[k]&&((t.inv||{})[k]||0)<b.need[k]*4)};
+function fill(){const t=frontTile();if(!t)return;t.inv=t.inv||{};let n=0;S.hand=S.hand.filter(i=>{if(!i.boxed&&wants(t,i.toy)){t.inv[i.toy]=(t.inv[i.toy]||0)+1;n++;return false}
+  if(t.type==='pack'&&!t.busy&&TOY[i.toy]&&!i.boxed){t.hold=i;t.busy=true;t.p=0;n++;return false}return true});
+  if(n){beep(350,.08);burst(t.x+.5,1.1,t.z+.5,[.9,.85,.6],8)}else say('Du hast nichts Passendes in der Hand.');ui()}
+function takeOut(){const t=frontTile();if(!t||!t.ready)return;if(S.hand.length>=handMax())return say('Deine Hände sind voll.');S.hand.push(t.ready);t.ready=null;t.busy=false;if(t.type==='pack')S.packed++;beep(650,.08);ui()}
+function cycleMat(){const t=frontTile(),k=Object.keys(MAT);t.mat=k[(k.indexOf(t.mat||'holz')+1)%k.length];beep(500,.05)}
 function order(m){const c=MAT[m].price*5;if(S.money<c)return say('Zu wenig Geld.');S.money-=c;S.pending[m]=(S.pending[m]||0)+5;beep(520);say('5× '+MAT[m].n+' bestellt – Lieferung morgen.');ui()}
-function deliver(i){const o=S.orders[i];if(!o||count(o)<o.n)return false;(o.boxed?S.boxed:S.stock)[o.toy]-=o.n;S.money+=o.pay;S.earned+=o.pay;S.done++;S.orders[i]=newOrder();chime();burst(DEPOT.x+.5,1.3,DEPOT.z+.5,null,30,4);float('+'+o.pay+' ¥',DEPOT.x+.5,1.8,DEPOT.z+.5);say('Auftrag geliefert!');ui();return true}
+function deliver(i){const o=S.orders[i];if(!o||count(o)<o.n)return false;(o.boxed?S.boxed:S.stock)[o.toy]-=o.n;S.money+=o.pay;S.earned+=o.pay;S.done++;S.orders[i]=newOrder();truck=5;chime();burst(DEPOT.x+.5,1.3,DEPOT.z+.5,null,30,4);float('+'+o.pay+' ¥',DEPOT.x+.5,1.8,DEPOT.z+.5);say('Auftrag geliefert!');ui();return true}
 function research(k){const t=TECH[k];if(S.tech[k]||S.money<t.c)return;if(S.lvl<3)return say('Forschung gibt es ab Kapitel 4.');if(k==='robo'&&!S.tech.auto)return say('Erst Kunststoffverarbeitung erforschen.');S.money-=t.c;S.tech[k]=true;chime();burst(S.px,1.8,S.pz,null,30,3);say(t.n+' erforscht!');ui()}
 function hire(i){const w=S.offers[i];if(!w)return;if(S.lvl<4)return say('Personal gibt es ab Kapitel 5.');if(S.staff.length>=4)return say('Maximal 4 Mitarbeiter.');if(S.money<w.wage*2)return say('Zu wenig Geld für die Einstellung.');S.money-=w.wage*2;S.staff.push(w);S.offers.splice(i,1);chime();say(w.name+' eingestellt.');ui()}
 function fire(i){S.staff.splice(i,1);ui()}
@@ -119,7 +133,7 @@ function endDay(){
 
 const key=(x,z)=>x+','+z;
 const workerPos=i=>({x:1,z:2+i*2});
-function station(x,z){return[BENCH,DEPOT,PC].some(s=>s.x===x&&s.z===z)||(x<=1&&S.staff.some((w,i)=>workerPos(i).z===z))}
+function station(x,z){return[BENCH,DEPOT,PC,RAW].some(s=>s.x===x&&s.z===z)||(x<=1&&S.staff.some((w,i)=>workerPos(i).z===z))}
 const quad=a=>((Math.round(a/(PI/2))%4)+4)%4;
 function front(){const d=DIRS[quad(face)];return{x:Math.floor(S.px)+d[0],z:Math.floor(S.pz)+d[1]}}
 const near=s=>Math.hypot(S.px-s.x-.5,S.pz-s.z-.5)<1.7;
@@ -130,24 +144,27 @@ function place(){
   const f=front(),k=key(f.x,f.z),old=S.tiles[k];
   if(tool==='weg'){
     if(!old)return;S.money+=Math.floor(BUILD[old.type].cost/2);
-    if(old.busy){if(old.type==='pack'){add(old.hold);S.mat.karton++}else for(const[m,n]of Object.entries(needOf(BUILD[old.type])))S.mat[m]+=n}
+    for(const[m,n]of Object.entries(old.inv||{}))for(let j=0;j<n;j++)add({toy:m});
+    if(old.ready)add(old.ready);else if(old.type==='pack'&&old.hold&&old.busy)add(old.hold);
     if(old.item)add(old.item);delete S.tiles[k];burst(f.x+.5,.5,f.z+.5,[.6,.6,.6],14);beep(150,.2,'sawtooth');return ui();
   }
   if(!canPlace())return say('Hier ist kein Platz.');
   const b=BUILD[tool];if(S.money<b.cost)return say('Zu wenig Geld.');
-  S.money-=b.cost;S.tiles[k]={type:tool,x:f.x,z:f.z,dir:outDir(),on:true,p:0,busy:false,item:null};
+  S.money-=b.cost;S.tiles[k]={type:tool,x:f.x,z:f.z,dir:outDir(),on:true,p:0,busy:false,item:null,inv:{},ready:null,mat:'holz'};
   burst(f.x+.5,.2,f.z+.5,[.9,.85,.6],14);beep(220,.12);swing=.4;ui();
 }
+const canCraft=k=>Object.entries(TOY[k].need).every(([m,n])=>inHand(m)>=n);
 function startCraft(toy){
   if(craft||!near(BENCH))return;
-  if(!has(TOY[toy].need))return say('Rohstoffe fehlen – bestelle sie unter „Lager“.');
-  take(TOY[toy].need);craft={toy,p:0};face=Math.atan2(BENCH.x+.5-S.px,BENCH.z+.5-S.pz);ui();
+  if(!canCraft(toy))return say('Hol erst '+needText(TOY[toy].need)+' aus dem Rohstoffregal.');
+  for(const[m,n]of Object.entries(TOY[toy].need))for(let j=0;j<n;j++)S.hand.splice(S.hand.findIndex(i=>i.toy===m),1);
+  craft={toy,p:0};face=Math.atan2(BENCH.x+.5-S.px,BENCH.z+.5-S.pz);ui();
 }
 
 const step=(x,z,d)=>({x:x+DIRS[d][0],z:z+DIRS[d][1]});
 function push_(t,d,item){ // gibt ein Teil von Feld t in Richtung d weiter
   const {x:nx,z:nz}=step(t.x,t.z,d);
-  if(nx===DEPOT.x&&nz===DEPOT.z){add(item);S.via++;if(!item.boxed)S.viaBy[item.toy]=(S.viaBy[item.toy]||0)+1;else S.viaBy[item.toy]=(S.viaBy[item.toy]||0)+1;burst(nx+.5,1.1,nz+.5,[1,.9,.4],5,1.5);ui();return true}
+  if(nx===DEPOT.x&&nz===DEPOT.z){add(item);if(TOY[item.toy]){S.via++;S.viaBy[item.toy]=(S.viaBy[item.toy]||0)+1}burst(nx+.5,1.1,nz+.5,[1,.9,.4],5,1.5);ui();return true}
   const n=S.tiles[key(nx,nz)];if(!n)return false;
   if(isBelt(n)){
     if(n.item||n.dir===(d+2)%4)return false;
@@ -156,14 +173,13 @@ function push_(t,d,item){ // gibt ein Teil von Feld t in Richtung d weiter
     if(n.last===me&&[0,1,2,3].some(e=>{const o=step(nx,nz,(e+2)%4),f=S.tiles[key(o.x,o.z)];return f&&f!==t&&isBelt(f)&&f.dir===e&&f.item&&f.item.p>=1}))return false;
     n.last=me;n.item={toy:item.toy,boxed:item.boxed,p:0,from:d};return true;
   }
-  const nb=BUILD[n.type];
-  if(nb.parts&&item.toy==='masse'&&d!==(n.dir+2)%4&&(n.buf||0)<nb.parts*2){n.buf=(n.buf||0)+1;return true}
-  if(n.type==='pack'&&item.toy!=='masse'&&n.on&&!n.busy&&!item.boxed&&S.mat.karton>0){S.mat.karton--;n.hold=item;n.busy=true;n.p=0;return true}
+  if(n.on&&d!==(n.dir+2)%4&&!item.boxed&&wants(n,item.toy)){n.inv=n.inv||{};n.inv[item.toy]=(n.inv[item.toy]||0)+1;return true}
+  if(n.type==='pack'&&n.on&&!n.busy&&!item.boxed&&TOY[item.toy]){n.hold=item;n.busy=true;n.p=0;return true}
   return false;
 }
 const output=(t,item)=>push_(t,t.dir,item);
 function splitOut(t){ // Ausgänge der Weiche: abwechselnd geradeaus, rechts, links
-  const list=[0,1,3].map(o=>(t.dir+o)%4).filter(d=>{const p=step(t.x,t.z,d),n=S.tiles[key(p.x,p.z)];return(p.x===DEPOT.x&&p.z===DEPOT.z)||(n&&(isBelt(n)?n.dir!==(d+2)%4:n.type==='pack'||!!BUILD[n.type].parts))});
+  const list=[0,1,3].map(o=>(t.dir+o)%4).filter(d=>{const p=step(t.x,t.z,d),n=S.tiles[key(p.x,p.z)];return(p.x===DEPOT.x&&p.z===DEPOT.z)||(n&&(isBelt(n)?n.dir!==(d+2)%4:n.type==='pack'||!!BUILD[n.type].need))});
   for(let i=0;i<list.length;i++){const j=((t.turn||0)+i)%list.length;if(push_(t,list[j],t.item)){t.turn=j+1;return true}}
   return false;
 }
@@ -185,7 +201,7 @@ function sim(dt){
     if(!near(BENCH)){for(const[m,n]of Object.entries(TOY[craft.toy].need))S.mat[m]+=n;craft=null;say('Arbeit abgebrochen.');ui()}
     else{
       if(Math.random()<dt*9){burst(BENCH.x+.5,1,BENCH.z+.5,[1,.8,.3],3,1.5);beep(rnd(180,260),.04)}
-      if((craft.p+=dt/3)>=1){S.stock[craft.toy]=(S.stock[craft.toy]||0)+1;S.made++;float('+1 '+TOY[craft.toy].n,BENCH.x+.5,1.7,BENCH.z+.5,'#8f8');beep(900,.15,'triangle',.08);craft=null;ui()}
+      if((craft.p+=dt/3)>=1){(S.hand.length<handMax()?S.hand:S.bench).push({toy:craft.toy});float('+1 '+TOY[craft.toy].n,BENCH.x+.5,1.7,BENCH.z+.5,'#8f8');beep(900,.15,'triangle',.08);craft=null;ui()}
     }
   }
   const speed=S.tech.turbo?1.35:1;
@@ -193,12 +209,22 @@ function sim(dt){
   for(const t of Object.values(S.tiles)){
     if(isBelt(t))continue;
     const b=BUILD[t.type];if(!t.on)continue;
-    if(!t.busy&&b.toy&&(t.buf||0)>=(b.parts||0)&&has(needOf(b))){take(needOf(b));if(b.parts)t.buf-=b.parts;t.busy=true;t.p=0;ui()}
-    if(t.busy){
-      t.p=Math.min(1,t.p+dt*speed/b.time);
-      if(t.p<1&&Math.random()<dt*5)burst(t.x+.5,1.3,t.z+.5,t.type==='saege'?[.85,.65,.35]:t.type==='montage'?[1,.9,.3]:[.85,.87,.9],2,1.4);
-      if(t.p>=1&&output(t,t.type==='pack'?{toy:t.hold.toy,boxed:true}:{toy:b.toy})){t.busy=false;if(t.type==='pack')S.packed++}
+    if(t.type==='zufuhr'){
+      const m=t.mat||'holz';t.p+=dt;
+      if(t.p>=1.6&&S.mat[m]>0&&output(t,{toy:m})){S.mat[m]--;t.p=0}
+      continue;
     }
+    t.inv=t.inv||{};
+    if(!t.busy&&b.toy&&Object.entries(b.need).every(([k,n])=>(t.inv[k]||0)>=n)){for(const[k,n]of Object.entries(b.need))t.inv[k]-=n;t.busy=true;t.p=0;ui()}
+    if(t.busy&&!t.ready){
+      const boxing=t.type==='pack';
+      if(boxing&&t.p===0){if(!(t.inv.karton>0))continue;t.inv.karton--}
+      t.p=Math.min(1,t.p+dt*speed/b.time);
+      if(Math.random()<dt*5)burst(t.x+.5,1.3,t.z+.5,t.type==='saege'?[.85,.65,.35]:t.type==='montage'?[1,.9,.3]:[.85,.87,.9],2,1.4);
+      if(t.p>=1){t.ready=boxing?{toy:t.hold.toy,boxed:true}:{toy:b.toy};beep(760,.05,'triangle',.02)}
+    }
+    if(t.ready&&output(t,t.ready)){t.ready=null;t.busy=false;if(t.type==='pack')S.packed++}
+    if(t.busy&&!t.ready&&Math.random()<dt*5)smoke(t.x+.5,1.55,t.z+.5);
   }
   goals();
   S.staff.forEach((w,i)=>{
@@ -253,7 +279,7 @@ function ui(){
   $('menu').innerHTML=Object.entries(menus).map(([k,n])=>btn(`open_('${k}')`,n,false,panel===k?'g':'')).join('');
   let h='';
   if(panel==='orders')h='<b>Aufträge</b>'+S.orders.map((o,i)=>row(`${o.season?'🧧 ':''}${o.n}× ${TOY[o.toy].n}${o.boxed?' 🎁 verpackt':''}`,`${o.pay} ¥ · bis Ende Tag ${o.due}`,btn(`deliver(${i})`,`Liefern ${Math.min(count(o),o.n)}/${o.n}`,count(o)<o.n,'g'))).join('');
-  if(panel==='build')h='<b>Bauen</b><small> · 8 ¥ Strom pro Maschine und Tag</small>'+Object.entries(BUILD).map(([k,b])=>{const early=b.lvl>S.lvl,locked=early||b.tech&&!S.tech[b.tech];return row(b.n,early?'🔒 ab Kapitel '+(b.lvl+1):locked?'🔒 Forschung: '+TECH[b.tech].n:b.toy?partText(b)+' → '+(TOY[b.toy]?TOY[b.toy].n:'Plastikmasse'):k==='pack'?'Band → Verpacker → Band, braucht Karton':k==='weiche'?'verteilt auf bis zu 3 Bänder':'transportiert Spielzeug',btn(`pickTool('${k}')`,b.cost+' ¥',locked||S.money<b.cost))}).join('')+row('Abreißen','50 % zurück',btn("pickTool('weg')",'Wählen'));
+  if(panel==='build')h='<b>Bauen</b><small> · 8 ¥ Strom pro Maschine und Tag</small>'+Object.entries(BUILD).map(([k,b])=>{const early=b.lvl>S.lvl,locked=early||b.tech&&!S.tech[b.tech];return row(b.n,early?'🔒 ab Kapitel '+(b.lvl+1):locked?'🔒 Forschung: '+TECH[b.tech].n:b.toy?partText(b)+' → '+nameOf(b.toy):k==='zufuhr'?'holt Rohstoffe aus dem Regal aufs Band':k==='pack'?'Spielzeug + Karton → Geschenk':k==='weiche'?'verteilt auf bis zu 3 Bänder':'transportiert Spielzeug',btn(`pickTool('${k}')`,b.cost+' ¥',locked||S.money<b.cost))}).join('')+row('Abreißen','50 % zurück',btn("pickTool('weg')",'Wählen'));
   if(panel==='store')h='<b>Rohstoffe</b><small> · Lieferung am nächsten Tag</small>'+Object.entries(MAT).map(([k,m])=>row(`${m.n}: ${S.mat[k]}`,S.pending[k]?'unterwegs: '+S.pending[k]:'',btn(`order('${k}')`,`+5 · ${m.price*5} ¥`,S.money<m.price*5))).join('')+'<br><b>Fertige Spielzeuge</b>'+Object.entries(TOY).map(([k,t])=>row(t.n,`lose ${S.stock[k]||0} · verpackt ${S.boxed[k]||0}`,'')).join('');
   if(panel==='staff')h='<b>Mitarbeiter</b> '+S.staff.length+'/4'+S.staff.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${w.wage} ¥/Tag`,(w.role==='arbeiter'?btn(`job(${i})`,TOY[w.toy].n):'')+' '+btn(`fire(${i})`,'✖'))).join('')+'<br><br><b>Bewerber</b>'+S.offers.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${w.wage} ¥/Tag · ${w.role==='arbeiter'?'stellt Spielzeug her':w.role==='logistik'?'bestellt Rohstoffe nach':'liefert Aufträge aus'}`,btn(`hire(${i})`,w.wage*2+' ¥',S.staff.length>=4||S.money<w.wage*2,'g'))).join('');
   if(panel==='tech')h='<b>Forschung & Ausbau</b>'+Object.entries(TECH).map(([k,t])=>row(t.n,t.d,S.tech[k]?'✅':btn(`research('${k}')`,t.c+' ¥',S.money<t.c,'g'))).join('');
@@ -265,16 +291,24 @@ function ui(){
 let actHtml='';
 function hud(){
   const h=8+S.t/DAY*14,o=S.orders;
-  $('hud').innerHTML=`<b>💴 ${S.money} ¥</b><br>Tag ${S.day} · ${Math.floor(h)}:${String(Math.floor(h%1*6)*10).padStart(2,'0')}<div id="bar"><i style="width:${S.t/DAY*100}%"></i></div>Holz ${S.mat.holz} · Kunstst. ${S.mat.plastik}<br>Kosten heute: ${upkeep()} ¥${GOALS[S.lvl]?`<div style="max-width:200px;margin-top:5px;color:#8fe3ff">🎯 ${S.lvl+1}/${GOALS.length}: ${GOALS[S.lvl].t} (${Math.min(GOALS[S.lvl].v(),GOALS[S.lvl].n)}/${GOALS[S.lvl].n})</div>`:'<br>🏆 Alle Kapitel geschafft'}${season()?'<br>🎉 '+season():''}`;
+  $('hud').innerHTML=`<b>💴 ${S.money} ¥</b><br>Tag ${S.day} · ${Math.floor(h)}:${String(Math.floor(h%1*6)*10).padStart(2,'0')}<div id="bar"><i style="width:${S.t/DAY*100}%"></i></div>✋ ${S.hand.length?Object.entries(S.hand.reduce((o,i)=>{const n=nameOf(i.toy)+(i.boxed?' 🎁':'');o[n]=(o[n]||0)+1;return o},{})).map(([n,c])=>c+'× '+n).join(', '):'leer'} (max. ${handMax()})<br>Kosten heute: ${upkeep()} ¥${GOALS[S.lvl]?`<div style="max-width:200px;margin-top:5px;color:#8fe3ff">🎯 ${S.lvl+1}/${GOALS.length}: ${GOALS[S.lvl].t} (${Math.min(GOALS[S.lvl].v(),GOALS[S.lvl].n)}/${GOALS[S.lvl].n})</div>`:'<br>🏆 Alle Kapitel geschafft'}${season()?'<br>🎉 '+season():''}`;
   const a=[];let info='';
   const t=frontTile();
   if(tool&&line){a.push(['endLine()','🏁 Linie beenden','g']);info='Lauf den Weg ab. Zum Schluss zum Ziel schauen.'}
   else if(tool){a.push(['use()',tool==='weg'?'✖ Abreißen':'✔ Bauen','g']);if(tool==='band')a.push(['startLine()','🚶 Linie ziehen','g']);if(tool!=='weg')a.push(["rot=(rot+1)%4",'↻ Drehen']);a.push(["tool=null;ui()",'Zurück']);info=tool==='weg'?'Stell dich vor das Objekt.':BUILD[tool].n+' · der Pfeil zeigt die Ausgabe'}
-  else if(near(BENCH)){if(craft)info='Du baust … '+Math.round(craft.p*100)+' %';else for(const[k,v]of Object.entries(TOY))if(!v.tech||S.tech[v.tech])a.push([`startCraft('${k}')`,'🔧 '+v.n,has(v.need)?'g':''])}
+  else if(near(RAW)){for(const[k,m]of Object.entries(MAT))if(S.mat[k]>0)a.push([`grab('${k}')`,'✋ '+m.n+' ('+S.mat[k]+')','g']);info=a.length?'Rohstoffregal: nimm, was du brauchst':'Regal leer – bestelle am Büro-PC'}
+  else if(near(BENCH)){if(craft)info='Du baust … '+Math.round(craft.p*100)+' %';else{for(const[k,v]of Object.entries(TOY))if(!v.tech||S.tech[v.tech])a.push([`startCraft('${k}')`,'🔧 '+v.n,canCraft(k)?'g':'']);if(S.bench.length)a.push(['benchTake()','✋ Vom Tisch nehmen','g'])}}
   else if(near(PC)){a.push(["open_('store')",'💻 Bestellen'],["open_('orders')",'📋 Aufträge'])}
-  else if(near(DEPOT))a.push(["open_('orders')",'🚚 Ausliefern','g']);
-  if(!tool&&t&&!isBelt(t)){const b=BUILD[t.type];info=b.n+': '+(!t.on?'ausgeschaltet':t.busy?(t.p>=1?'Ausgang blockiert – Band davorsetzen':Math.round(t.p*100)+' %'):t.type==='pack'?'wartet auf Spielzeug und Karton':'wartet auf '+partText(b)+(b.parts?' · im Vorrat: '+(t.buf||0):''));a.push(['toggle()',t.on?'⏸ Aus':'▶ An'])}
-  if(!tool&&t){if(isBelt(t))info=BUILD[t.type].n+(t.item&&t.item.p>=1?' · Stau: vorne ist kein freier Platz':'');a.push(['turnTile()','↻ Drehen'],['removeTile()','✖ Abreißen'])}
+  else if(near(DEPOT)){if(S.hand.length)a.push(['store()','📥 Einlagern','g']);a.push(["open_('orders')",'🚚 Ausliefern'])}
+  if(!tool&&t){const b=BUILD[t.type];
+    if(isBelt(t))info=b.n+(t.item&&t.item.p>=1?' · Stau: vorne ist kein freier Platz':'');
+    else if(t.type==='zufuhr'){info='Zuführer legt '+MAT[t.mat||'holz'].n+' aufs Band vor ihm';a.push(['cycleMat()','🔁 Material wählen','g'])}
+    else{info=b.n+': '+(!t.on?'aus':t.ready?'fertig – abholen oder Band davorsetzen':t.busy?Math.round(t.p*100)+' %':'braucht '+partText(b)+' (drin: '+Object.keys(b.need).map(k=>(t.inv||{})[k]||0).join('/')+')');
+      if(t.ready)a.unshift(['takeOut()','✋ Abholen','g']);if(S.hand.length)a.unshift(['fill()','⬇ Einfüllen','g'])}
+    if(!isBelt(t))a.push(['toggle()',t.on?'⏸ Aus':'▶ An']);
+    a.push(['turnTile()','↻ Drehen'],['removeTile()','✖ Abreißen'])}
+  if(!tool&&S.hand.length&&!a.length)a.push(['dropAll()','↩ Zurücklegen']);
+  if(!info&&S.lvl===0)info=S.hand.some(i=>TOY[i.toy])?'Trag dein Spielzeug zum Lager (rechts) und lagere es ein.':S.hand.length?'Geh zur Werkbank und bau ein Spielzeug.':'Hol Holz aus dem Rohstoffregal.';
   $('info').textContent=info;$('info').style.display=info?'':'none';
   const html=a.map(([f,n,c])=>`<button class="${c||''}" data-f="${f}">${n}</button>`).join('');
   if(html!==actHtml)$('act').innerHTML=actHtml=html;
@@ -319,7 +353,7 @@ void main(){vec3 n=normalize(vn);
  vec3 col=vc*light;
  vec3 v=normalize(eye-vp);col+=pow(max(dot(n,normalize(sun+v)),0.),32.)*.13;
  col=mix(col,vc,ve);
- col=mix(col,fog,clamp((length(eye-vp)-14.)/30.,0.,.75));
+ col=mix(col,fog,clamp((length(eye-vp)-18.)/36.,0.,.75));
  gl_FragColor=vec4(pow(col,vec3(.95)),1.);}`));
 gl.linkProgram(pr);gl.useProgram(pr);gl.enable(gl.DEPTH_TEST);
 const loc={};['p','n','c','e'].forEach(a=>{loc[a]=gl.getAttribLocation(pr,a);gl.enableVertexAttribArray(loc[a])});
@@ -370,6 +404,7 @@ function buildStatic(){
 }
 
 function toyModel(k,s=1,boxed=false){
+  if(MAT[k]){const c=MAT[k].col;box(0,.11*s,0,.3*s,.2*s,.3*s,c);box(0,.11*s,0,.32*s,.05*s,.32*s,[c[0]*.6,c[1]*.6,c[2]*.6]);return}
   if(k==='masse'){ball(0,.1*s,0,.14*s,[1,.45,.15],.35,.7);ball(.08*s,.08*s,.06*s,.08*s,[1,.6,.2],.35);return}
   if(boxed){box(0,.17*s,0,.34*s,.34*s,.34*s,[.85,.12,.15]);box(0,.17*s,0,.36*s,.36*s,.07*s,GOLD);box(0,.17*s,0,.07*s,.36*s,.36*s,GOLD);ball(0,.38*s,0,.07*s,GOLD);return}
   if(k==='klotz'){box(-.09*s,.09*s,0,.17*s,.17*s,.17*s,[.9,.3,.2]);box(.09*s,.09*s,0,.17*s,.17*s,.17*s,[.2,.55,.9]);box(0,.26*s,0,.17*s,.17*s,.17*s,[.95,.75,.2])}
@@ -378,13 +413,13 @@ function toyModel(k,s=1,boxed=false){
   if(k==='robo'){box(0,.2*s,0,.22*s,.2*s,.14*s,STEEL);box(0,.37*s,0,.16*s,.13*s,.13*s,[.75,.78,.82]);for(const x of[-1,1]){ball(x*.04*s,.38*s,.07*s,.022*s,[.2,1,.9],1);box(x*.15*s,.2*s,0,.05*s,.17*s,.05*s,[.9,.4,.1]);box(x*.06*s,.05*s,0,.07*s,.1*s,.09*s,DARK)}cyl(0,.48*s,0,.012*s,.09*s,DARK,6);ball(0,.54*s,0,.028*s,[1,.2,.2],1)}
 }
 // Figur mit Gelenken; phase = Laufbewegung, amp = Schrittweite, work = Arbeitsbewegung
-function person(x,z,a,shirt,phase,amp,work,t,hat,hair){
+function person(x,z,a,shirt,phase,amp,work,t,hat,hair,carry){
   shadow(x,z,.34,.012);push();move(x,Math.abs(Math.sin(phase))*.05*amp+Math.sin(t*2+x)*.006,z);ry(a);
   const skin=[.93,.72,.55],pants=[.14,.2,.38];
   for(const s of[-1,1]){const sw=Math.sin(phase)*s*.75*amp;push();move(s*.11,.66,0);rx(sw);box(0,-.17,0,.16,.36,.18,pants);move(0,-.34,0);rx(amp*Math.max(0,Math.sin(phase+s*1.6))*.7);box(0,-.14,0,.14,.3,.16,pants);box(0,-.29,.05,.17,.1,.27,DARK);pop()}
   push();move(0,.66,0);rx(amp*.09+(work?.18:0));
   box(0,.26,0,.42,.5,.25,shirt);box(0,.04,0,.43,.08,.26,DARK);box(0,.3,.13,.2,.3,.012,[.95,.9,.8]);
-  for(const s of[-1,1]){push();move(s*.27,.45,0);rx(work?-1.15+Math.sin(t*14+s*1.6)*.4:-Math.sin(phase)*s*.7*amp);rz(s*.08);box(0,-.12,0,.11,.28,.13,shirt);move(0,-.25,0);rx(work?-.4:-.2*amp);box(0,-.11,0,.09,.24,.1,skin);ball(0,-.25,0,.065,skin);pop()}
+  for(const s of[-1,1]){push();move(s*.27,.45,0);rx(carry?-1.25:work?-1.15+Math.sin(t*14+s*1.6)*.4:-Math.sin(phase)*s*.7*amp);rz(s*.08);box(0,-.12,0,.11,.28,.13,shirt);move(0,-.25,0);rx(work?-.4:-.2*amp);box(0,-.11,0,.09,.24,.1,skin);ball(0,-.25,0,.065,skin);pop()}
   move(0,.53,0);cyl(0,.02,0,.06,.1,skin,8);ball(0,.21,0,.18,skin,0,1.08);ball(0,.27,-.03,.182,hair,0,.85);
   for(const s of[-1,1]){ball(s*.065,.22,.166,.025,DARK);ball(s*.18,.2,0,.04,skin)}
   box(0,.13,.172,.07,.015,.01,[.6,.25,.2]);
@@ -399,12 +434,13 @@ function machine(t,time){
   for(let i=0;i<3;i++)box(.47,.45,-.21+i*.11,.02,.05,.05,run&&Math.floor(time*6+i)%3===0?[.3,1,.4]:[.1,.35,.15],1);
   box(-.34,.79,-.34,.08,.12,.08,DARK);ball(-.34,.9,-.34,.07,!t.on?[.9,.1,.1]:run?[.2,1,.3]:[1,.75,.1],1);
   if(t.type==='saege'){box(0,.78,.05,.6,.08,.55,WOOD);push();move(0,.92,0);rz(PI/2);ry(0);rx(0);push();ry(s*14);cyl(0,0,0,.26,.03,[.85,.87,.9],18);for(let i=0;i<9;i++){push();ry(i*2*PI/9);box(0,0,.28,.05,.03,.06,STEEL);pop()}cyl(0,0,0,.06,.06,RED,8);pop();pop();box(Math.sin(s*3)*.18,.87,.24,.16,.12,.16,[.75,.5,.25])}
+  if(t.type==='zufuhr'){cyl(0,.95,-.1,.18,.45,STEEL,12,0,.38);push();move(0,1.22,-.1);toyModel(t.mat||'holz',.9);pop();box(0,.82,.3,.3,.14,.4,DARK);push();move(0,1,.3);ry(time*3);box(0,0,0,.34,.05,.07,GOLD);box(0,0,0,.07,.05,.34,GOLD);pop()}
   if(t.type==='schmelz'){cyl(0,.98,0,.3,.46,STEEL,14,0,.36);cyl(0,1.2,0,.31,.04,[1,.5,.1],14,run?1:.2);for(const x of[-.2,.2])cyl(x,1.05,-.33,.06,.6,DARK,8);if(run)for(let i=0;i<3;i++)ball(Math.sin(i*2+s*2)*.18,1.23+Math.abs(Math.sin(s*5+i*2))*.06,Math.cos(i*3+s)*.18,.06,[1,.7,.2],1)}
   if(t.type==='spritz'){cyl(0,.98,-.15,.17,.42,STEEL,12,0,.3);cyl(0,1.2,-.15,.3,.05,DARK);const press=run?Math.abs(Math.sin(time*4))*.16:.16;box(0,.82+press,.22,.4,.14,.3,DARK);for(const x of[-.22,.22])cyl(x,.92,.22,.03,.5,STEEL,8);box(0,.76,.22,.34,.06,.26,[1,.45,.1],run?1:0)}
   if(t.type==='naeh'){box(-.22,.92,0,.16,.4,.2,CREAM);box(0,1.12,0,.55,.14,.2,CREAM);const n=run?Math.abs(Math.sin(time*16))*.12:.1;cyl(.2,.9+n,0,.015,.3,STEEL,6);box(.15,.76,0,.36,.03,.3,[.95,.55,.7]);push();move(-.33,1.05,0);rz(PI/2);ry(0);cyl(0,0,0,.14,.07,[.9,.2,.3]);pop()}
   if(t.type==='montage'){for(const x of[-.32,.32]){push();move(x,.74,-.2);const sw=run?Math.sin(time*3+x*5)*.4:0;cyl(0,.05,0,.1,.1,DARK);rz((x<0?-1:1)*(.45+sw*.4));box(0,.25,0,.08,.45,.08,GOLD);move(0,.47,0);ball(0,0,0,.065,DARK);rz((x<0?-1:1)*1.2);rx(.6+sw);box(0,.18,0,.06,.34,.06,GOLD);ball(0,.37,0,.04,[.4,.9,1],run?1:0);pop()}push();move(0,.74,.05);ry(s*2);toyModel('robo',.8);pop()}
   if(t.type==='pack'){for(const x of[-.36,.36])box(x,1.02,0,.09,.6,.14,STEEL);box(0,1.34,0,.82,.12,.2,c);const d=run?Math.abs(Math.sin(time*5))*.25:0;box(0,1.15-d,0,.3,.16,.3,DARK);box(0,.8,0,.32,.12,.32,[.7,.55,.35])}
-  if(t.busy&&t.p>=1){push();move(0,.73,.25);if(t.type==='pack')toyModel(t.hold.toy,.8,true);else toyModel(b.toy,.8);pop()}
+  if(t.ready){push();move(0,.73,.25);if(t.type==='pack')toyModel(t.ready.toy,.8,true);else toyModel(t.ready.toy,.9);pop()}
   if(t.on&&t.busy){box(0,1.62,0,.64,.07,.07,DARK,1);box(-.31+t.p*.31,1.62,0,t.p*.62,.09,.09,[.3,1,.45],1)}
   pop();
 }
@@ -430,6 +466,31 @@ function belt(t,time){
   const i=t.item;
   if(i){const from=i.from===undefined?t.dir:i.from,d=i.p<.5?from:(t.type==='weiche'?from:t.dir),o=i.p-.5;move(DIRS[d][0]*o,.25,DIRS[d][1]*o);ry(d*PI/2);toyModel(i.toy,.95,i.boxed)}
   pop();
+}
+let truck=0;
+function extras(time,dt){
+  // Rohstoffregal
+  push();move(RAW.x+.5,0,RAW.z+.5);shadow(0,0,.8);for(const x of[-.48,.48])for(const z of[-.35,.35])box(x,.8,z,.07,1.6,.07,[.75,.4,.1]);
+  Object.keys(MAT).forEach((k,i)=>{const y=Math.floor(i/2)*.55+.12,x=i%2?.24:-.24;box(x,y,0,.46,.05,.75,STEEL);for(let j=0;j<Math.min(4,Math.ceil(S.mat[k]/3));j++){push();move(x+(j%2?.09:-.09),y+.02,j<2?-.17:.17);toyModel(k,.6);pop()}});pop();
+  S.bench.slice(0,6).forEach((it,i)=>{push();move(BENCH.x+.1+i*.16,.77,BENCH.z+.75);toyModel(it.toy,.5);pop()});
+  // Lieferwagen: fährt nach einer Lieferung weg und kommt zurück
+  truck=Math.max(0,truck-dt);const off=truck>0?Math.sin((1-truck/5)*PI)*14:0;
+  push();move(DEPOT.x+3+off,0,DEPOT.z+.5);shadow(0,0,1.2);box(-.3,.75,0,1.5,1,1,[.92,.9,.85]);box(-.3,.75,0,1.52,.25,1.02,RED);box(.8,.6,0,.6,.75,.96,[.15,.45,.75]);box(1.11,.75,0,.02,.3,.8,[.6,.85,1],.5);
+  for(const x of[-.75,.1,.85])for(const z of[-.52,.52]){push();move(x,.24,z);rx(PI/2);ry(off*4);cyl(0,0,0,.24,.16,DARK,12);box(0,.09*Math.sign(z),0,.26,.02,.06,STEEL);pop()}pop();
+  if(truck>0&&Math.random()<dt*15)smoke(DEPOT.x+1.8+off,.35,DEPOT.z+.8);
+  // Deckenkran und Zahnräder
+  const W=hallW(),cx=3+(Math.sin(time*.13)*.5+.5)*(W-6);
+  box(cx,3.75,hallH()/2,.25,.2,hallH(),GOLD);const cz=hallH()/2+Math.sin(time*.21)*hallH()*.3;box(cx,3.55,cz,.5,.2,.5,DARK);box(cx,3.15,cz,.03,.6,.03,DARK);box(cx,2.8,cz,.3,.12,.3,RED);
+  for(const[x,y,r,d]of[[12,2.9,.55,1],[13,2.55,.35,-1.6]]){push();move(x,y,.2);rx(PI/2);ry(time*d*.6);cyl(0,0,0,r,.08,GOLD,18);for(let i=0;i<10;i++){push();ry(i*PI/5);box(0,0,r+.05,.12,.08,.12,GOLD);pop()}cyl(0,0,0,.09,.14,RED,8);pop()}
+  if(Math.random()<dt*4)smoke(PC.x+.85,.9,PC.z+.55);
+  minimap();
+}
+function minimap(){
+  const m=$('map'),g=m.getContext('2d'),k=m.width/hallW(),hh=Math.round(hallH()*k);if(m.height!==hh)m.height=hh;g.fillStyle='#10162acc';g.fillRect(0,0,m.width,m.height);
+  const dot=(x,z,c,r=1)=>{g.fillStyle=c;g.fillRect(m.width-(x+r)*k,m.height-(z+r)*k,r*k,r*k)};
+  for(const t of Object.values(S.tiles))dot(t.x,t.z,isBelt(t)?'#e0a020':'#4aa3ff');
+  [[BENCH,'#b97a3c'],[DEPOT,'#3fbf74'],[PC,'#c080ff'],[RAW,'#ff8a30']].forEach(([p,c])=>dot(p.x-.25,p.z-.25,c,1.5));
+  dot(S.px-.6,S.pz-.6,'#ff3b30',1.2);
 }
 function stations(time){
   // Werkbank
@@ -472,7 +533,7 @@ function camera(dt){
 }
 function project(x,y,z){const p=i=>M[i]*x+M[i+4]*y+M[i+8]*z+M[i+12],w=p(3);return w>.1?[(p(0)/w+1)/2*innerWidth,(1-p(1)/w)/2*innerHeight,w]:null}
 const tags={};
-function tag(id,text,x,y,z){let d=tags[id];if(!d){d=tags[id]=document.createElement('div');d.className='fl';d.style.fontSize='13px';d.style.zIndex=-0;document.body.insertBefore(d,$('hud'))}const p=project(x,y,z);d.style.display=p&&p[2]<9&&!panel?'':'none';if(p){d.textContent=text;d.style.left=p[0]+'px';d.style.top=p[1]+'px'}}
+function tag(id,text,x,y,z){let d=tags[id];if(!d){d=tags[id]=document.createElement('div');d.className='fl';d.style.fontSize='13px';d.style.zIndex=-0;document.body.insertBefore(d,$('hud'))}const p=project(x,y,z);d.style.display=p&&p[2]<14&&!panel?'':'none';if(p){d.textContent=text;d.style.left=p[0]+'px';d.style.top=p[1]+'px'}}
 
 function draw(time,dt){
   const dpr=Math.min(devicePixelRatio||1,1.6),w=Math.round(innerWidth*dpr),h=Math.round(innerHeight*dpr);
@@ -484,18 +545,20 @@ function draw(time,dt){
   if(season()==='Neujahrsfest')for(let x=1.5;x<W;x+=1.5)lantern(x,3.3,5,time);
   stations(time);
   for(const t of Object.values(S.tiles))isBelt(t)?belt(t,time):machine(t,time);
-  person(S.px,S.pz,face,[.85,.18,.14],walk,speedNow,!!craft||swing>0,time,GOLD,[.12,.08,.05]);
+  person(S.px,S.pz,face,[.85,.18,.14],walk,speedNow,!!craft||swing>0,time,GOLD,[.12,.08,.05],S.hand.length>0);
+  push();move(S.px,0,S.pz);ry(face);S.hand.forEach((it,i)=>{push();move(0,.86+i*.24,.46);toyModel(it.toy,.75,it.boxed);pop()});pop();
+  extras(time,dt);
   if(tool){const f=front(),ok=tool==='weg'?!!frontTile():canPlace(),c=tool==='weg'?[1,.25,.2]:ok?[.3,1,.45]:[1,.3,.2],y=.04+Math.sin(time*5)*.02;
     push();move(f.x+.5,0,f.z+.5);for(const s of[-.46,.46]){box(s,y,0,.07,.05,.99,c,1);box(0,y,s,.99,.05,.07,c,1)}
     if(tool!=='weg'){ry(outDir()*PI/2);const a=1.15+Math.sin(time*4)*.08;box(0,a,0,.1,.06,.45,c,1);for(const s of[-1,1]){push();move(0,a,.24);ry(s*2.4);box(0,0,.1,.1,.06,.26,c,1);pop()}}pop()}
-  for(const p of parts){push();move(p.x,p.y,p.z);ry(p.life*9);rx(p.life*7);box(0,0,0,p.s,p.s,p.s,p.col,.7);pop()}
+  for(const p of parts){push();move(p.x,p.y,p.z);ry(p.life*9);rx(p.life*7);if(p.smoke)ball(0,0,0,p.s,p.col,.45);else box(0,0,0,p.s,p.s,p.s,p.col,.7);pop()}
   dyn.upload();camera(dt);
   const day=S.t/DAY,night=Math.max(0,(day-.65)/.35),dawn=1-Math.min(1,day*6);
   const sky=[.95-.5*night,.95-.55*night-.05*dawn,1-.4*night-.15*dawn],fog=[.16-.08*night,.18-.1*night,.27-.12*night];
   gl.viewport(0,0,w,h);gl.clearColor(...fog,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniformMatrix4fv(U.m,false,M);gl.uniform3f(U.sun,.42,.8,.43);gl.uniform3fv(U.sky,sky);gl.uniform3fv(U.eye,eyeS);gl.uniform3fv(U.fog,fog);gl.uniform1f(U.night,night);
   still.draw();dyn.draw();
-  tag('b','🔧 Werkbank',BENCH.x+.5,1.85,BENCH.z+.5);tag('d','📦 Lager',DEPOT.x+.5,1.95,DEPOT.z+.5);tag('p','💻 Büro',PC.x+.5,1.75,PC.z+.5);
+  tag('r','🧱 Rohstoffe',RAW.x+.5,1.95,RAW.z+.5);tag('b','🔧 Werkbank',BENCH.x+.5,1.85,BENCH.z+.5);tag('d','📦 Lager',DEPOT.x+.5,1.95,DEPOT.z+.5);tag('p','💻 Büro',PC.x+.5,1.75,PC.z+.5);
   for(let i=0;i<4;i++){const s=S.staff[i],p=workerPos(i);tag('w'+i,s?s.name:'',p.x+.7,2,p.z+.5);if(!s)tags['w'+i].style.display='none'}
   for(const f of floats){f.life-=dt;const p=project(f.x,f.y+(1.6-f.life)*.6,f.z);if(p){f.d.style.left=p[0]+'px';f.d.style.top=p[1]+'px';f.d.style.opacity=Math.min(1,f.life)}if(f.life<=0)f.d.remove()}
   floats=floats.filter(f=>f.life>0);
@@ -512,11 +575,11 @@ function control(dt){
   let fw=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-stick[1],sd=(keys.d?1:0)-(keys.a?1:0)+stick[0];
   const l=Math.hypot(fw,sd);let amp=0;
   if(l>.12){
-    const run=keys.shift?1.5:1,k=Math.min(1,l)/l*dt*3.2*run;fw*=k;sd*=k;
+    const run=keys.shift?1.5:1,k=Math.min(1,l)/l*dt*4*run;fw*=k;sd*=k;
     const mx=Math.sin(yaw)*fw-Math.cos(yaw)*sd,mz=Math.cos(yaw)*fw+Math.sin(yaw)*sd;
     const ox=S.px,oz=S.pz;if(!blocked(S.px+mx,S.pz))S.px+=mx;if(!blocked(S.px,S.pz+mz))S.pz+=mz;
     let diff=Math.atan2(mx,mz)-face;diff=Math.atan2(Math.sin(diff),Math.cos(diff));face+=diff*Math.min(1,dt*12);
-    const moved=Math.hypot(S.px-ox,S.pz-oz);walk+=moved*4.6;amp=Math.min(1,moved/(dt*3.2||1));
+    const moved=Math.hypot(S.px-ox,S.pz-oz);walk+=moved*4.6;amp=Math.min(1,moved/(dt*4||1));
   }
   speedNow+=(amp-speedNow)*Math.min(1,dt*10);if(speedNow<.02)speedNow=0;
 }
@@ -525,7 +588,7 @@ function loop(ms){
   const dt=Math.min(.1,(ms-last)/1000||.016);last=ms;clock+=dt;
   if(!S.over){control(dt);follow();sim(dt);if((saveT+=dt)>10){saveT=0;save()}}
   swing=Math.max(0,swing-dt);if((msgT-=dt)<0)$('msg').style.opacity=0;
-  for(const p of parts){p.life-=dt;p.vy-=6*dt;p.x+=p.vx*dt;p.y=Math.max(.02,p.y+p.vy*dt);p.z+=p.vz*dt}parts=parts.filter(p=>p.life>0);
+  for(const p of parts){p.life-=dt;if(p.smoke){p.s+=dt*.04}else p.vy-=6*dt;p.x+=p.vx*dt;p.y=Math.max(.02,p.y+p.vy*dt);p.z+=p.vz*dt}parts=parts.filter(p=>p.life>0);
   draw(clock,dt);
   if((acc+=dt)>.25){acc=0;panel?ui():hud()}
   requestAnimationFrame(loop);
