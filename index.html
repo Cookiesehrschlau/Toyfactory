@@ -37,6 +37,13 @@ button:active{transform:translateY(2px)}button:disabled{background:#4a5068;color
 #main h1{font-size:38px;margin:0 0 2px;color:#ffd35c;text-shadow:0 4px 0 #c93a2c}#main .row{text-align:left;background:#ffffff10;border-radius:12px;padding:10px 12px;margin-top:8px;border:0}
 .big{font-size:17px;padding:13px 26px;margin:10px 4px 0}
 body.menu #hud,body.menu #menu,body.menu #act,body.menu #info,body.menu #map,body.menu #stick,body.menu #msg,body.menu .fl{display:none!important}
+.burger{display:none}
+.touch .burger{display:inline-block;font-size:20px}.touch #menu{max-width:70%}.touch #menu button:not(.burger){display:none}.touch #menu.open button{display:inline-block;padding:12px 14px;font-size:15px}
+.touch #act{right:14px;bottom:calc(18px + env(safe-area-inset-bottom));max-width:52%;gap:10px}
+.touch #act button{min-height:64px;min-width:100px;border-radius:32px;font-size:16px}
+.touch #stick{opacity:.55;pointer-events:none}.touch #stick.on{opacity:1}
+.touch #win>div{max-height:88%}.touch #win button,.touch #panel button{min-height:44px}.touch .head button{min-width:52px}
+html,body{overscroll-behavior:none;touch-action:none}#win>div,#panel,#main{touch-action:pan-y}
 </style>
 </head>
 <body>
@@ -309,7 +316,7 @@ function sim(dt){
 
 // ---------- Oberfläche ----------
 const menus={orders:'📋 Aufträge',build:'🔨 Bauen',store:'📦 Lager',staff:'👷 Personal',tech:'🔬 Forschung',opt:'⚙️'};
-function open_(p){panel=panel===p?null:p;ui()}
+function open_(p){panel=panel===p?null:p;$('menu').classList.remove('open');ui()}
 let line=false,lastCell=null,lastDir=0,lastLaid=null;
 function pickTool(k){tool=k;rot=0;panel=null;line=false;ui()}
 function lay(x,z,d){
@@ -340,7 +347,7 @@ const needText=n=>Object.entries(n).map(([m,c])=>c+'× '+MAT[m].n).join(' + ');
 const btn=(f,t,off,cls='')=>`<button class="${cls}" onclick="${f}" ${off?'disabled':''}>${t}</button>`;
 let lastHtml='';
 function ui(){
-  $('menu').innerHTML=Object.entries(menus).map(([k,n])=>btn(`open_('${k}')`,n,false,panel===k?'g':'')).join('');
+  $('menu').innerHTML=`<button class="burger" onclick="$('menu').classList.toggle('open')">☰</button>`+Object.entries(menus).map(([k,n])=>btn(`open_('${k}')`,n,false,panel===k?'g':'')).join('');
   let h='';
   if(panel==='orders')h='<b>Aufträge</b>'+S.orders.map((o,i)=>row(`${o.special?'⭐ GROSSAUFTRAG ':o.season?'🧧 ':''}${o.n}× ${TOY[o.toy].n}${o.boxed?' 🎁 verpackt':''}`,`${o.pay} ¥ · bis Ende Tag ${o.due}`,btn(`deliver(${i})`,`Liefern ${Math.min(count(o),o.n)}/${o.n}`,count(o)<o.n,'g'))).join('');
   if(panel==='build')h='<b>Bauen</b><small> · 8 ¥ Strom pro Maschine und Tag</small>'+Object.entries(BUILD).map(([k,b])=>{const early=b.lvl>S.lvl,locked=early||b.tech&&!S.tech[b.tech];return row(b.n,early?'🔒 ab Kapitel '+(b.lvl+1):locked?'🔒 Forschung: '+TECH[b.tech].n:b.toy?partText(b)+' → '+nameOf(b.toy):k==='zufuhr'?'holt Rohstoffe aus dem Regal aufs Band':k==='pack'?'Spielzeug + Karton → Geschenk':k==='weiche'?'verteilt auf bis zu 3 Bänder':'transportiert Spielzeug',btn(`pickTool('${k}')`,b.cost+' ¥',locked||S.money<b.cost))}).join('')+row('Abreißen','50 % zurück',btn("pickTool('weg')",'Wählen'));
@@ -387,14 +394,32 @@ addEventListener('blur',()=>keys={});
 addEventListener('contextmenu',e=>e.preventDefault());
 let drag=null,sid=null;
 const cv=$('c');
-cv.addEventListener('pointerdown',e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;yaw-=(e.clientX-drag.x)*.006;pitch=Math.max(.08,Math.min(.75,pitch+(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY});
-for(const n of['pointerup','pointercancel'])cv.addEventListener(n,()=>drag=null);
-const st=$('stick'),knob=st.firstElementChild;
-function moveStick(e){const r=st.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}stick=[x,y];knob.style.transform=`translate(${x*35}px,${y*35}px)`}
-st.addEventListener('pointerdown',e=>{sid=e.pointerId;st.setPointerCapture(sid);moveStick(e)});
-st.addEventListener('pointermove',e=>{if(e.pointerId===sid)moveStick(e)});
-for(const n of['pointerup','pointercancel','lostpointercapture'])st.addEventListener(n,()=>{sid=null;stick=[0,0];knob.style.transform=''});
+const ptr=new Map();let pinch=0,walkTo=null,stickId=null;
+const st_=()=>$('stick');
+function setStick(e){const p=ptr.get(e.pointerId);let x=(e.clientX-p.cx)/50,y=(e.clientY-p.cy)/50;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}stick=[x,y];st_().firstElementChild.style.transform=`translate(${x*35}px,${y*35}px)`}
+function dropStick(){stickId=null;stick=[0,0];const a=st_();a.classList.remove('on');a.style.cssText='';a.firstElementChild.style.transform=''}
+cv.addEventListener('pointerdown',e=>{
+  if(e.button===2||inMenu)return;cv.setPointerCapture(e.pointerId);
+  const p={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,cx:e.clientX,cy:e.clientY,t:performance.now(),moved:false,stick:false};ptr.set(e.pointerId,p);
+  if(TOUCH&&stickId===null&&e.clientX<innerWidth*.45&&e.clientY>innerHeight*.35){stickId=e.pointerId;p.stick=true;const a=st_();a.classList.add('on');a.style.left=(e.clientX-60)+'px';a.style.top=(e.clientY-60)+'px';a.style.bottom='auto'}
+  pinch=0;
+});
+cv.addEventListener('pointermove',e=>{
+  const p=ptr.get(e.pointerId);if(!p)return;
+  if(Math.hypot(e.clientX-p.sx,e.clientY-p.sy)>14)p.moved=true;
+  if(p.stick){if(p.moved){walkTo=null;setStick(e)}return}
+  const look=[...ptr.values()].filter(q=>!q.stick);
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(look.length>1){const d=Math.hypot(look[0].x-look[1].x,look[0].y-look[1].y);if(pinch)zoom=Math.max(1.8,Math.min(6,zoom*pinch/d));pinch=d;look.forEach(q=>q.moved=true);return}
+  if(p.moved){const k=TOUCH?.008:.006;yaw-=dx*k;pitch=Math.max(.08,Math.min(.75,pitch+dy*k*.65));p.turned=performance.now()}
+});
+function release(e,cancel){const p=ptr.get(e.pointerId);if(!p)return;ptr.delete(e.pointerId);pinch=0;if(p.stick)dropStick();
+  if(!cancel&&!p.moved&&performance.now()-p.t<500)clickWorld(e.clientX,e.clientY)}
+cv.addEventListener('pointerup',e=>release(e));
+cv.addEventListener('pointercancel',e=>release(e,true));
+cv.addEventListener('lostpointercapture',e=>release(e,true));
+addEventListener('blur',()=>{ptr.clear();dropStick();walkTo=null});
+
 // ---------- 3D-Engine (WebGL ohne Bibliotheken) ----------
 const gl=cv.getContext('webgl',{antialias:true});
 function shader(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));return o}
@@ -658,13 +683,20 @@ function blocked(x,z){
 function control(dt){
   if(keys.q||keys.arrowleft)yaw+=dt*2.2;if(keys.c||keys.arrowright)yaw-=dt*2.2;
   let fw=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-stick[1],sd=(keys.d?1:0)-(keys.a?1:0)+stick[0];
-  const l=Math.hypot(fw,sd);let amp=0;
+  let l=Math.hypot(fw,sd),auto=null;let amp=0;
+  if(l>.12||win||tool)walkTo=null;
+  if(walkTo){const dx=walkTo.x-S.px,dz=walkTo.z-S.pz,d=Math.hypot(dx,dz);
+    if(walkTo.id&&d<2.6){const id=walkTo.id;walkTo=null;if(info_(id)){face=Math.atan2(dx,dz);openWin(id)}}
+    else if(!walkTo.id&&d<.2)walkTo=null;else{auto=[dx/d,dz/d];l=1}}
   if(l>.12){
-    const run=keys.shift?1.5:1,k=Math.min(1,l)/l*dt*4*run;fw*=k;sd*=k;
-    const mx=Math.sin(yaw)*fw-Math.cos(yaw)*sd,mz=Math.cos(yaw)*fw+Math.sin(yaw)*sd;
+    const run=keys.shift||Math.hypot(...stick)>.96?1.5:1,k=Math.min(1,l)/l*dt*4*run;fw*=k;sd*=k;
+    const mx=auto?auto[0]*dt*5:Math.sin(yaw)*fw-Math.cos(yaw)*sd,mz=auto?auto[1]*dt*5:Math.cos(yaw)*fw+Math.sin(yaw)*sd;
     const ox=S.px,oz=S.pz;if(!blocked(S.px+mx,S.pz))S.px+=mx;if(!blocked(S.px,S.pz+mz))S.pz+=mz;
     let diff=Math.atan2(mx,mz)-face;diff=Math.atan2(Math.sin(diff),Math.cos(diff));face+=diff*Math.min(1,dt*12);
-    const moved=Math.hypot(S.px-ox,S.pz-oz);walk+=moved*4.6;amp=Math.min(1,moved/(dt*4||1));
+    const moved=Math.hypot(S.px-ox,S.pz-oz);
+    if(walkTo&&(walkTo.stuck=moved<dt*1.5?walkTo.stuck+dt:0)>.8){walkTo=null;say('Da ist etwas im Weg – lauf mit dem Joystick.')}
+    // Handy: Kamera dreht sanft in Laufrichtung, wenn man nicht selbst wischt
+    if(TOUCH&&![...ptr.values()].some(p=>!p.stick&&p.moved)&&(auto||-stick[1]>.3)){let t=Math.atan2(mx,mz)-yaw;t=Math.atan2(Math.sin(t),Math.cos(t));yaw+=t*Math.min(1,dt*(auto?2.5:1.1))}walk+=moved*4.6;amp=Math.min(1,moved/(dt*4||1));
   }
   speedNow+=(amp-speedNow)*Math.min(1,dt*10);if(speedNow<.02)speedNow=0;
 }
@@ -686,7 +718,7 @@ function focus(){const f=front(),st=Object.keys(STATIONS).find(n=>STATIONS[n].p.
   if(S.tiles[key(f.x,f.z)])return info_(key(f.x,f.z));
   let best=null,bd=2.4;for(const id of[...Object.keys(STATIONS),...Object.keys(S.tiles).filter(k=>!isBelt(S.tiles[k]))]){const o=info_(id),d=Math.hypot(S.px-o.x-.5,S.pz-o.z-.5);if(d<bd){bd=d;best=o}}
   return best}
-function openWin(id){win=id;winHtml='';panel=null;tool=null;keys={};beep(540,.07,'triangle',.05);ui();winDraw()}
+function openWin(id){$('menu').classList.remove('open');if(TOUCH&&navigator.vibrate)navigator.vibrate(15);win=id;winHtml='';panel=null;tool=null;keys={};beep(540,.07,'triangle',.05);ui();winDraw()}
 function closeWin(){win=null;$('win').style.display='none'}
 const card=(icon,name,sub,button)=>`<div class="card"><b>${icon}</b>${name}<small>${sub}</small>${button}</div>`;
 const wbtn=(a,t,off,cls='')=>`<button class="${cls}" data-a="${a}" ${off?'disabled':''}>${t}</button>`;
@@ -729,13 +761,12 @@ function clickWorld(mx,my){
     if(Math.hypot(S.px-c.x-.5,S.pz-c.z-.5)>6)return say('Zu weit weg.');
     if(c.x===Math.floor(S.px)&&c.z===Math.floor(S.pz))return say('Da stehst du selbst.');
     target={x:c.x,z:c.z};place();target=null;return hud()}
-  if(!r.id)return closeWin();const o=info_(r.id);
-  if(Math.hypot(S.px-o.x-.5,S.pz-o.z-.5)>3.3)return say('Geh näher an '+o.n+' heran.');
-  face=Math.atan2(o.x+.5-S.px,o.z+.5-S.pz);openWin(r.id);
+  if(!r.id){if(win)return closeWin();if(panel){panel=null;return ui()}
+    const g=r.ground;if(TOUCH&&g&&g.x>=0&&g.z>=0&&g.x<hallW()&&g.z<hallH())walkTo={x:g.x+.5,z:g.z+.5,id:null,stuck:0};return}
+  const o=info_(r.id);if(panel){panel=null;ui()}
+  if(Math.hypot(S.px-o.x-.5,S.pz-o.z-.5)>3.3){closeWin();walkTo={x:o.x+.5,z:o.z+.5,id:r.id,stuck:0};return say('Laufe zu: '+o.n)}
+  face=Math.atan2(o.x+.5-S.px,o.z+.5-S.pz);walkTo=null;openWin(r.id);
 }
-let down=null;
-cv.addEventListener('pointerdown',e=>down={x:e.clientX,y:e.clientY});
-cv.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<12&&e.button!==2)clickWorld(e.clientX,e.clientY);down=null});
 cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons){const r=!inMenu&&pickAt(e.clientX,e.clientY);cv.style.cursor=r&&r.id?'pointer':'default'}});
 addEventListener('wheel',e=>{if(e.target===cv)zoom=Math.max(1.8,Math.min(6,zoom+Math.sign(e.deltaY)*.35))},{passive:true});
 // ---------- Hauptmenü ----------
@@ -743,9 +774,9 @@ function readSlot(n){try{return JSON.parse(localStorage.getItem('toyfactory3_'+n
 function showMain(help){
   if(playing&&!S.over)save();inMenu=true;keys={};closeWin();panel=null;ui();document.body.classList.add('menu');
   $('main').innerHTML='<div><h1>🏭 Toy Factory</h1><div>China · Deine Spielzeugfabrik</div>'+(playing&&!S.over?'<button class="g big" data-m="hideMain()">▶ Weiterspielen</button>':'')+
-  (help?'<div class="row"><div><b>PC</b><small>WASD laufen · Shift rennen · Maus ziehen dreht die Kamera · Mausrad Zoom<br>Klick auf Sachen oder E: Fenster öffnen · Q/C Kamera<br>1–9 Bauteil wählen, dann klicken · R drehen · G Linie ziehen · X abreißen · Esc zurück/Menü</small><b>Handy</b><small>Joystick laufen · wischen dreht · Sachen antippen</small></div></div>':'')+
+  (help?'<div class="row"><div><b>PC</b><small>WASD laufen · Shift rennen · Maus ziehen dreht die Kamera · Mausrad Zoom<br>Klick auf Sachen oder E: Fenster öffnen · Q/C Kamera<br>1–9 Bauteil wählen, dann klicken · R drehen · G Linie ziehen · X abreißen · Esc zurück/Menü</small><b>Handy</b><small>Links Daumen auflegen und ziehen = laufen (ganz außen = rennen) · rechts wischen = Kamera · zwei Finger = Zoom · Sachen oder Boden antippen = hinlaufen</small></div></div>':'')+
   [1,2,3].map(n=>{const d=readSlot(n);return row(`Speicherstand ${n}`,d?`Tag ${d.day} · ${d.money} ¥ · Kapitel ${(d.lvl||0)+1}`:'leer',d?`<button class="g" data-m="startSlot(${n})">Laden</button> <button data-m="delSlot(${n})">🗑</button>`:`<button class="g" data-m="startSlot(${n},true)">Neues Spiel</button>`)}).join('')+
-  `<button class="big" data-m="showMain(${!help})">❔ Steuerung</button><button class="big" data-m="muted=!muted;showMain(${!!help})">${muted?'🔇 Ton aus':'🔊 Ton an'}</button></div><div style="position:fixed;left:10px;bottom:8px;font-size:12px;color:#aab3d0">v3.1</div>`;
+  `<button class="big" data-m="showMain(${!help})">❔ Steuerung</button><button class="big" data-m="muted=!muted;showMain(${!!help})">${muted?'🔇 Ton aus':'🔊 Ton an'}</button></div><div style="position:fixed;left:10px;bottom:8px;font-size:12px;color:#aab3d0">v3.2</div>`;
   $('main').style.display='flex';
 }
 function hideMain(){inMenu=false;$('main').style.display='none';document.body.classList.remove('menu');ui()}
