@@ -12,7 +12,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}#map{position:fixe
 #bar{height:5px;background:#fff2;border-radius:3px;margin:5px 0}#bar i{display:block;height:100%;background:#ffd35c;border-radius:3px}
 #menu{position:fixed;top:8px;right:8px;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;max-width:52%}
 button{padding:8px 11px;border:0;border-radius:9px;background:linear-gradient(#f0664c,#c93a2c);color:#fff;font:600 13px system-ui;cursor:pointer;box-shadow:0 2px 0 #0006;touch-action:manipulation}
-button:active{transform:translateY(2px)}button:disabled{background:#4a5068;color:#aaa;cursor:default}button.g{background:linear-gradient(#3fbf74,#278a52)}
+button:active{transform:translateY(2px)}button:disabled{background:#4a5068;color:#aaa;cursor:default}button.g{background:linear-gradient(#3fbf74,#278a52)}button:disabled,button.g:disabled{background:#4a5068;color:#aaa}
 #panel{top:60px;right:8px;width:330px;max-width:calc(100% - 42px);max-height:calc(100% - 180px);overflow:auto;display:none;z-index:5}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #fff1}.row small{color:#aab3d0;display:block}
 #msg{top:118px;left:50%;transform:translateX(-50%);width:max-content;max-width:80%;text-align:center;transition:opacity .4s;pointer-events:none}
@@ -28,6 +28,15 @@ button:active{transform:translateY(2px)}button:disabled{background:#4a5068;color
 #end{position:fixed;inset:0;background:#000d;display:none;place-content:center;text-align:center;font-size:24px;z-index:9}
 @media(max-width:600px){#menu{max-width:180px}#hud{font-size:11px;min-width:130px}#panel{top:150px;max-height:calc(100% - 300px)}.touch #msg{top:auto;bottom:160px}.touch #info{top:236px}}
 @media(max-height:480px){#msg,.touch #msg{top:auto;bottom:62px}.touch #info{top:auto;bottom:10px}#panel{top:52px;max-height:calc(100% - 70px)}}
+#win,#main{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:7}
+#win{pointer-events:none}#win>div{pointer-events:auto;width:430px;max-width:94%;max-height:78%;overflow:auto;background:linear-gradient(#27304dfa,#161c30fa);border:2px solid #ffd35c88;border-radius:16px;padding:14px 18px;box-shadow:0 10px 40px #000a}
+#win h2,#main h2{margin:0;font-size:19px;color:#ffd35c}.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;margin:8px 0}.card{background:#ffffff12;border-radius:10px;padding:8px;text-align:center}.card b{display:block;font-size:26px}.card small{display:block;color:#aab3d0;margin:3px 0;min-height:30px}
+.prog{height:10px;background:#fff2;border-radius:6px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;width:0;background:#3fbf74}
+#main{background:radial-gradient(#0b1022aa,#0b1022f2);z-index:10;overflow:auto}#main>div{width:460px;max-width:94%;margin:auto;padding:14px 0;text-align:center}
+#main h1{font-size:38px;margin:0 0 2px;color:#ffd35c;text-shadow:0 4px 0 #c93a2c}#main .row{text-align:left;background:#ffffff10;border-radius:12px;padding:10px 12px;margin-top:8px;border:0}
+.big{font-size:17px;padding:13px 26px;margin:10px 4px 0}
+body.menu #hud,body.menu #menu,body.menu #act,body.menu #info,body.menu #map,body.menu #stick,body.menu #msg,body.menu .fl{display:none!important}
 </style>
 </head>
 <body>
@@ -39,12 +48,14 @@ button:active{transform:translateY(2px)}button:disabled{background:#4a5068;color
 <div class="p" id="info"></div>
 <div id="stick"><i></i></div>
 <div id="act"></div>
+<div id="win"><div><div class="head"><h2 id="wt"></h2><button onclick="closeWin()">✖</button></div><div class="prog" id="wp"><i></i></div><div id="wb"></div></div></div>
+<div id="main"></div>
 <canvas id="map" width="150" height="112"></canvas>
 <div id="end"><div>Insolvenz!<br>Deine Fabrik ist pleite.<br><br><button onclick="newGame()">Neu starten</button></div></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-const DAY=180,PI=Math.PI,SAVE='toyfactory3';
+const DAY=180,PI=Math.PI;
 const MAT={holz:{n:'Holz',price:4,col:[.72,.5,.28]},plastik:{n:'Kunststoff',price:6,col:[.3,.7,.9]},stoff:{n:'Stoff',price:7,col:[.9,.5,.7]},chip:{n:'Elektronik',price:12,col:[.2,.7,.35]},karton:{n:'Karton',price:2,col:[.7,.55,.35]}};
 const TOY={klotz:{n:'Holzklotz',need:{holz:1},pay:13},auto:{n:'Spielzeugauto',need:{plastik:1},pay:22,tech:'auto'},teddy:{n:'Teddybär',need:{stoff:2},pay:42,tech:'teddy'},robo:{n:'Roboter',need:{plastik:2,chip:1},pay:80,tech:'robo'}};
 const BUILD={band:{n:'Fließband',cost:10,lvl:2},zufuhr:{n:'Zuführer',cost:60,lvl:2,col:[.85,.5,.12]},weiche:{n:'Weiche',cost:40,lvl:3},saege:{n:'Säge',lvl:2,need:{holz:1},cost:120,toy:'klotz',time:6,col:[.95,.62,.12]},schmelz:{n:'Kunststoffschmelzer',cost:160,toy:'masse',need:{plastik:1},time:4,col:[.9,.36,.14],tech:'auto'},spritz:{n:'Spritzguss',need:{masse:1},cost:220,toy:'auto',time:8,col:[.15,.5,.9],tech:'auto'},naeh:{n:'Nähautomat',need:{stoff:2},cost:320,toy:'teddy',time:9,col:[.82,.3,.62],tech:'teddy'},montage:{n:'Montageautomat',need:{masse:2,chip:1},cost:500,toy:'robo',time:11,col:[.2,.68,.6],tech:'robo'},pack:{n:'Verpacker',need:{karton:1},cost:250,time:3,col:[.55,.38,.85],tech:'pack'}};
@@ -68,6 +79,8 @@ const DIRS=[[0,1],[1,0],[0,-1],[-1,0]]; // Winkel 0, 90, 180, 270 Grad
 const BENCH={x:8,z:5},DEPOT={x:17,z:5},PC={x:4,z:14},RAW={x:4,z:8};
 const ROLES={arbeiter:'Arbeiter',logistik:'Lagerist',verkauf:'Verkäufer'};
 const NAMES=['Li Wei','Wang Fang','Zhang Min','Chen Jie','Liu Yang','Zhao Lei','Huang Mei','Wu Tao','Sun Li','Xu Ning'];
+let slot=1,inMenu=true,playing=false,target=null,CAM=null,zoom=3.4;
+const slotKey=()=>'toyfactory3_'+slot;
 let S,tool=null,rot=0,keys={},craft=null,panel=null,parts=[],floats=[],muted=false,staticKey='';
 let yaw=0,pitch=.32,face=0,walk=0,speedNow=0,stick=[0,0],swing=0;
 const hallW=()=>S.tech.halle?34:24,hallH=()=>S.tech.halle?26:18;
@@ -86,8 +99,8 @@ function newOrder(){
 }
 function newOffers(){S.offers=Array.from({length:3},()=>{const skill=1+Math.floor(Math.random()*3),role=pick1(Object.keys(ROLES));return{name:pick1(NAMES),role,skill,wage:12+skill*10,toy:'klotz',p:0,shirt:[rnd(.2,.9),rnd(.3,.8),rnd(.3,.9)]}})}
 function newGame(){S=fresh();newOffers();S.orders=[newOrder(),newOrder()];craft=null;tool=null;panel=null;parts=[];$('end').style.display='none';say('Willkommen! Hol Holz aus dem Rohstoffregal und bau an der Werkbank.');ui()}
-function save(){try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem(SAVE));if(d&&d.tiles&&!d.over){S=Object.assign({lvl:0,made:0,via:0,viaBy:{},packed:0},d);say('Spielstand geladen – Tag '+S.day);return true}}catch(e){}return false}
+function save(){try{localStorage.setItem(slotKey(),JSON.stringify(S))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem(slotKey()));if(d&&d.tiles&&!d.over){S=Object.assign({lvl:0,made:0,via:0,viaBy:{},packed:0},d);say('Spielstand geladen – Tag '+S.day);return true}}catch(e){}return false}
 
 let msgT=0;
 function say(s){$('msg').textContent=s;$('msg').style.opacity=1;msgT=4}
@@ -127,7 +140,7 @@ function endDay(){
   const max=Math.min(4,2+Math.floor(S.day/3));while(S.orders.length<max)S.orders.push(newOrder());
   newOffers();beep(330,.4,'sine',.1);
   say('Tag '+S.day+': Kosten −'+cost+' ¥'+(got?' · '+got+' Rohstoffe geliefert':'')+(late?' · '+late+' Auftrag verpasst':'')+(season()?' · 🎉 '+season()+': 50 % Bonus!':''));
-  if(S.money<-100){S.over=true;$('end').style.display='grid';try{localStorage.removeItem(SAVE)}catch(e){}}else save();
+  if(S.money<-100){S.over=true;$('end').style.display='grid';try{localStorage.removeItem(slotKey())}catch(e){}}else save();
   ui();
 }
 
@@ -135,8 +148,8 @@ const key=(x,z)=>x+','+z;
 const workerPos=i=>({x:1,z:2+i*2});
 function station(x,z){return[BENCH,DEPOT,PC,RAW].some(s=>s.x===x&&s.z===z)||(x<=1&&S.staff.some((w,i)=>workerPos(i).z===z))}
 const quad=a=>((Math.round(a/(PI/2))%4)+4)%4;
-function front(){const d=DIRS[quad(face)];return{x:Math.floor(S.px)+d[0],z:Math.floor(S.pz)+d[1]}}
-const near=s=>Math.hypot(S.px-s.x-.5,S.pz-s.z-.5)<1.7;
+function front(){if(target)return target;const d=DIRS[quad(face)];return{x:Math.floor(S.px)+d[0],z:Math.floor(S.pz)+d[1]}}
+const near=s=>Math.hypot(S.px-s.x-.5,S.pz-s.z-.5)<2.2;
 const outDir=()=>(quad(face)+rot)%4;
 function frontTile(){const f=front();return S.tiles[key(f.x,f.z)]}
 function canPlace(){const f=front();return f.x>=0&&f.z>=0&&f.x<hallW()&&f.z<hallH()&&!station(f.x,f.z)&&!S.tiles[key(f.x,f.z)]}
@@ -283,7 +296,7 @@ function ui(){
   if(panel==='store')h='<b>Rohstoffe</b><small> · Lieferung am nächsten Tag</small>'+Object.entries(MAT).map(([k,m])=>row(`${m.n}: ${S.mat[k]}`,S.pending[k]?'unterwegs: '+S.pending[k]:'',btn(`order('${k}')`,`+5 · ${m.price*5} ¥`,S.money<m.price*5))).join('')+'<br><b>Fertige Spielzeuge</b>'+Object.entries(TOY).map(([k,t])=>row(t.n,`lose ${S.stock[k]||0} · verpackt ${S.boxed[k]||0}`,'')).join('');
   if(panel==='staff')h='<b>Mitarbeiter</b> '+S.staff.length+'/4'+S.staff.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${w.wage} ¥/Tag`,(w.role==='arbeiter'?btn(`job(${i})`,TOY[w.toy].n):'')+' '+btn(`fire(${i})`,'✖'))).join('')+'<br><br><b>Bewerber</b>'+S.offers.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${w.wage} ¥/Tag · ${w.role==='arbeiter'?'stellt Spielzeug her':w.role==='logistik'?'bestellt Rohstoffe nach':'liefert Aufträge aus'}`,btn(`hire(${i})`,w.wage*2+' ¥',S.staff.length>=4||S.money<w.wage*2,'g'))).join('');
   if(panel==='tech')h='<b>Forschung & Ausbau</b>'+Object.entries(TECH).map(([k,t])=>row(t.n,t.d,S.tech[k]?'✅':btn(`research('${k}')`,t.c+' ¥',S.money<t.c,'g'))).join('');
-  if(panel==='opt')h='<b>Optionen</b>'+row('Ton','',btn('muted=!muted;ui()',muted?'Aus':'An'))+row('Feierabend','Sofort zum nächsten Tag',btn('endDay()','Schlafen'))+row('Speichern','Passiert auch automatisch',btn("save();say('Gespeichert.')",'Speichern'))+row('Neues Spiel','Spielstand wird überschrieben',btn("if(confirm('Wirklich neu anfangen?')){newGame();save()}",'Neu'));
+  if(panel==='opt')h='<b>Optionen</b>'+row('Ton','',btn('muted=!muted;ui()',muted?'Aus':'An'))+row('Feierabend','Sofort zum nächsten Tag',btn('endDay()','Schlafen'))+row('Hauptmenü','Speichert und pausiert',btn('showMain()','Menü'))+row('Speichern','Passiert auch automatisch',btn("save();say('Gespeichert.')",'Speichern'))+'';
   if(h!==lastHtml){$('panel').innerHTML=lastHtml=h}
   $('panel').style.display=panel?'block':'none';
   hud();
@@ -296,19 +309,9 @@ function hud(){
   const t=frontTile();
   if(tool&&line){a.push(['endLine()','🏁 Linie beenden','g']);info='Lauf den Weg ab. Zum Schluss zum Ziel schauen.'}
   else if(tool){a.push(['use()',tool==='weg'?'✖ Abreißen':'✔ Bauen','g']);if(tool==='band')a.push(['startLine()','🚶 Linie ziehen','g']);if(tool!=='weg')a.push(["rot=(rot+1)%4",'↻ Drehen']);a.push(["tool=null;ui()",'Zurück']);info=tool==='weg'?'Stell dich vor das Objekt.':BUILD[tool].n+' · der Pfeil zeigt die Ausgabe'}
-  else if(near(RAW)){for(const[k,m]of Object.entries(MAT))if(S.mat[k]>0)a.push([`grab('${k}')`,'✋ '+m.n+' ('+S.mat[k]+')','g']);info=a.length?'Rohstoffregal: nimm, was du brauchst':'Regal leer – bestelle am Büro-PC'}
-  else if(near(BENCH)){if(craft)info='Du baust … '+Math.round(craft.p*100)+' %';else{for(const[k,v]of Object.entries(TOY))if(!v.tech||S.tech[v.tech])a.push([`startCraft('${k}')`,'🔧 '+v.n,canCraft(k)?'g':'']);if(S.bench.length)a.push(['benchTake()','✋ Vom Tisch nehmen','g'])}}
-  else if(near(PC)){a.push(["open_('store')",'💻 Bestellen'],["open_('orders')",'📋 Aufträge'])}
-  else if(near(DEPOT)){if(S.hand.length)a.push(['store()','📥 Einlagern','g']);a.push(["open_('orders')",'🚚 Ausliefern'])}
-  if(!tool&&t){const b=BUILD[t.type];
-    if(isBelt(t))info=b.n+(t.item&&t.item.p>=1?' · Stau: vorne ist kein freier Platz':'');
-    else if(t.type==='zufuhr'){info='Zuführer legt '+MAT[t.mat||'holz'].n+' aufs Band vor ihm';a.push(['cycleMat()','🔁 Material wählen','g'])}
-    else{info=b.n+': '+(!t.on?'aus':t.ready?'fertig – abholen oder Band davorsetzen':t.busy?Math.round(t.p*100)+' %':'braucht '+partText(b)+' (drin: '+Object.keys(b.need).map(k=>(t.inv||{})[k]||0).join('/')+')');
-      if(t.ready)a.unshift(['takeOut()','✋ Abholen','g']);if(S.hand.length)a.unshift(['fill()','⬇ Einfüllen','g'])}
-    if(!isBelt(t))a.push(['toggle()',t.on?'⏸ Aus':'▶ An']);
-    a.push(['turnTile()','↻ Drehen'],['removeTile()','✖ Abreißen'])}
-  if(!tool&&S.hand.length&&!a.length)a.push(['dropAll()','↩ Zurücklegen']);
-  if(!info&&S.lvl===0)info=S.hand.some(i=>TOY[i.toy])?'Trag dein Spielzeug zum Lager (rechts) und lagere es ein.':S.hand.length?'Geh zur Werkbank und bau ein Spielzeug.':'Hol Holz aus dem Rohstoffregal.';
+  const f=!tool&&focus();
+  if(f){a.push([`openWin('${f.id}')`,'🖱️ '+f.n+' öffnen'+(TOUCH?'':' (F)'),'g']);info='Anklicken oder F zum Öffnen'}
+  if(!info&&S.lvl===0)info=S.hand.some(i=>TOY[i.toy])?'Trag dein Spielzeug zum Lager und klick es an.':S.hand.length?'Geh zur Werkbank und klick sie an.':'Geh zum Rohstoffregal und klick es an.';
   $('info').textContent=info;$('info').style.display=info?'':'none';
   const html=a.map(([f,n,c])=>`<button class="${c||''}" data-f="${f}">${n}</button>`).join('');
   if(html!==actHtml)$('act').innerHTML=actHtml=html;
@@ -320,9 +323,11 @@ $('act').addEventListener('click',e=>{const f=e.target.dataset.f;if(f){new Funct
 const TOUCH=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
 if(TOUCH)document.body.classList.add('touch');
 addEventListener('keydown',e=>{
-  const k=e.key.toLowerCase();keys[k]=true;if(e.repeat||S.over)return;
+  const k=e.key.toLowerCase();if(inMenu){if(k==='escape'&&playing)hideMain();return}keys[k]=true;if(e.repeat||S.over)return;
+  const tl=['band','zufuhr','weiche','saege','schmelz','spritz','naeh','montage','pack'][+k-1];if(tl){const b=BUILD[tl];if((b.lvl||0)<=S.lvl&&(!b.tech||S.tech[b.tech])){closeWin();pickTool(tl)}else say(b.n+' ist noch gesperrt.')}
+  if(k==='x'){closeWin();pickTool('weg')}
   if(k==='f'||k===' '){e.preventDefault();use()}else if(k==='r'){rot=(rot+1)%4}
-  else if(k==='escape'){tool=null;line=false;panel=null;ui()}
+  else if(k==='escape'){esc()}
   else if(k==='g'&&tool==='band')line?endLine():startLine();
   else if(k==='b')open_('build');else if(k==='tab'){e.preventDefault();open_('orders')}
 });
@@ -515,7 +520,7 @@ function stations(time){
 
 let M=[];const eyeS=[0,3,0];
 function camera(dt){
-  const W=hallW(),H=hallH(),f=[Math.sin(yaw),Math.cos(yaw)],r=[-f[1],f[0]],dist=3.1,side=.45;
+  const W=hallW(),H=hallH(),f=[Math.sin(yaw),Math.cos(yaw)],r=[-f[1],f[0]],dist=zoom,side=.45;
   const tx=S.px+r[0]*side,ty=1.35,tz=S.pz+r[1]*side;
   // Abstand kürzen, damit die Kamera nicht durch Wände geht
   let d=dist;const dx=-f[0]*Math.cos(pitch),dz=-f[1]*Math.cos(pitch);
@@ -529,7 +534,7 @@ function camera(dt){
   const as=cv.clientWidth/cv.clientHeight,F=as<1?1.55*Math.max(as,.62):1.55,n=.1,far=80,A=(far+n)/(n-far),B=2*far*n/(n-far);
   const R=[[...x,-dot(x,eyeS)],[...y,-dot(y,eyeS)],[...z,-dot(z,eyeS)]];
   const rows=[R[0].map(v=>v*F/as),R[1].map(v=>v*F),R[2].map((v,i)=>v*A+(i===3?B:0)),R[2].map(v=>-v)];
-  M=[];for(let c=0;c<4;c++)for(let i=0;i<4;i++)M.push(rows[i][c]);
+  CAM={x,y,z,F,as};M=[];for(let c=0;c<4;c++)for(let i=0;i<4;i++)M.push(rows[i][c]);
 }
 function project(x,y,z){const p=i=>M[i]*x+M[i+4]*y+M[i+8]*z+M[i+12],w=p(3);return w>.1?[(p(0)/w+1)/2*innerWidth,(1-p(1)/w)/2*innerHeight,w]:null}
 const tags={};
@@ -586,12 +591,84 @@ function control(dt){
 let last=0,acc=0,saveT=0,clock=0;
 function loop(ms){
   const dt=Math.min(.1,(ms-last)/1000||.016);last=ms;clock+=dt;
-  if(!S.over){control(dt);follow();sim(dt);if((saveT+=dt)>10){saveT=0;save()}}
+  if(inMenu){yaw+=dt*.08;speedNow=0}else if(!S.over){control(dt);follow();sim(dt);if((saveT+=dt)>10){saveT=0;save()}}
   swing=Math.max(0,swing-dt);if((msgT-=dt)<0)$('msg').style.opacity=0;
   for(const p of parts){p.life-=dt;if(p.smoke){p.s+=dt*.04}else p.vy-=6*dt;p.x+=p.vx*dt;p.y=Math.max(.02,p.y+p.vy*dt);p.z+=p.vz*dt}parts=parts.filter(p=>p.life>0);
   draw(clock,dt);
-  if((acc+=dt)>.25){acc=0;panel?ui():hud()}
+  winBar();if((acc+=dt)>.25){acc=0;panel?ui():hud();winDraw()}
   requestAnimationFrame(loop);
 }
-if(!load()){newGame()}ui();requestAnimationFrame(loop);
+// ---------- Fenster ----------
+let win=null,winHtml='';
+const STATIONS={bench:{p:BENCH,n:'Werkbank'},raw:{p:RAW,n:'Rohstoffregal'},depot:{p:DEPOT,n:'Lager'},pc:{p:PC,n:'Büro-PC'}};
+const info_=id=>STATIONS[id]?{id,n:STATIONS[id].n,x:STATIONS[id].p.x,z:STATIONS[id].p.z}:S.tiles[id]?{id,n:BUILD[S.tiles[id].type].n,x:S.tiles[id].x,z:S.tiles[id].z}:null;
+function focus(){const f=front(),k=key(f.x,f.z);const st=Object.keys(STATIONS).find(n=>STATIONS[n].p.x===f.x&&STATIONS[n].p.z===f.z)||(S.tiles[k]?k:Object.keys(STATIONS).find(n=>near(STATIONS[n].p)));return st?info_(st):null}
+function openWin(id){win=id;winHtml='';panel=null;tool=null;keys={};beep(540,.07,'triangle',.05);ui();winDraw()}
+function closeWin(){win=null;$('win').style.display='none'}
+const card=(icon,name,sub,button)=>`<div class="card"><b>${icon}</b>${name}<small>${sub}</small>${button}</div>`;
+const wbtn=(a,t,off,cls='')=>`<button class="${cls}" data-a="${a}" ${off?'disabled':''}>${t}</button>`;
+const ICON={holz:'🪵',plastik:'🧴',stoff:'🧵',chip:'💾',karton:'📦',klotz:'🧱',auto:'🚗',teddy:'🧸',robo:'🤖',masse:'🟠'};
+const handText=()=>S.hand.length?S.hand.map(i=>(i.boxed?'🎁':'')+ICON[i.toy]).join(' '):'leer';
+function winDraw(){
+  if(!win)return;const o=info_(win);if(!o||Math.hypot(S.px-o.x-.5,S.pz-o.z-.5)>3.2)return closeWin();
+  let h=`<div>✋ In der Hand: ${handText()} (max. ${handMax()})</div>`;const full=S.hand.length>=handMax();
+  if(win==='raw')h+='<div class="cards">'+Object.entries(MAT).map(([k,m])=>card(ICON[k],m.n,`im Regal: ${S.mat[k]}${S.pending[k]?' · kommt: '+S.pending[k]:''}`,wbtn(`grab('${k}')`,'Nehmen',full||S.mat[k]<1,'g')+' '+wbtn(`order('${k}')`,`+5 (${m.price*5}¥)`,S.money<m.price*5))).join('')+'</div>'+wbtn('dropAll()','↩ Alles zurücklegen',!S.hand.length);
+  else if(win==='bench')h+=(craft?`<p>Du baust: ${TOY[craft.toy].n} …</p>`:'')+'<div class="cards">'+Object.entries(TOY).map(([k,t])=>{const open=!t.tech||S.tech[t.tech];return card(ICON[k],t.n,open?needText(t.need):'🔒 '+TECH[t.tech].n,wbtn(`startCraft('${k}')`,'🔧 Bauen',!open||!!craft||!canCraft(k),'g'))}).join('')+'</div>'+(S.bench.length?wbtn('benchTake()','✋ Vom Tisch nehmen',full,'g'):'<small>Rohstoffe zuerst aus dem Regal holen.</small>');
+  else if(win==='depot')h+=wbtn('store()','📥 Alles einlagern',!S.hand.length,'g')+'<div class="cards">'+Object.entries(TOY).map(([k,t])=>card(ICON[k],t.n,`lose ${S.stock[k]||0}<br>verpackt ${S.boxed[k]||0}`,'')).join('')+'</div><h2>Aufträge</h2>'+S.orders.map((q,i)=>row(`${q.n}× ${TOY[q.toy].n}${q.boxed?' 🎁':''}`,`${q.pay} ¥ · bis Ende Tag ${q.due}`,wbtn(`deliver(${i})`,`🚚 ${Math.min(count(q),q.n)}/${q.n}`,count(q)<q.n,'g'))).join('');
+  else if(win==='pc')h+='<p>Was willst du tun?</p>'+[['store','📦 Rohstoffe bestellen'],['orders','📋 Aufträge ansehen'],['staff','👷 Personal'],['tech','🔬 Forschung']].map(([k,n])=>wbtn(`closeWin();open_('${k}')`,n)).join(' ')+`<p>Kosten heute: ${upkeep()} ¥</p>`+wbtn('closeWin();endDay()','🌙 Feierabend');
+  else{const t=S.tiles[win],b=BUILD[t.type];
+    if(isBelt(t))h+=`<p>${t.type==='weiche'?'Verteilt Teile abwechselnd auf bis zu 3 Bänder.':'Transportiert Teile in Pfeilrichtung.'}${t.item?' Geladen: '+ICON[t.item.toy]:''}</p>`;
+    else if(t.type==='zufuhr')h+='<p>Welchen Rohstoff soll er aufs Band legen?</p><div class="cards">'+Object.entries(MAT).map(([k,m])=>card(ICON[k],m.n,`im Regal: ${S.mat[k]}`,wbtn(`S.tiles['${win}'].mat='${k}'`,(t.mat||'holz')===k?'✔ Gewählt':'Wählen',false,(t.mat||'holz')===k?'g':''))).join('')+'</div>';
+    else{h+=`<p>${!t.on?'Ausgeschaltet':t.ready?'Fertig! Abholen oder Band davorsetzen.':t.busy?'Arbeitet …':'Wartet auf Material'}</p><div class="cards">`+Object.entries(b.need).map(([k,n])=>card(ICON[k],nameOf(k),`drin: ${(t.inv||{})[k]||0} · braucht ${n}`,'')).join('')+(t.ready?card((t.ready.boxed?'🎁':'')+ICON[t.ready.toy],'Fertig','',wbtn('takeOut()','✋ Abholen',full,'g')):'')+'</div>'+wbtn('fill()','⬇ Aus der Hand einfüllen',!S.hand.length,'g')}
+    h+='<p>'+(isBelt(t)?'':wbtn('toggle()',t.on?'⏸ Ausschalten':'▶ Einschalten')+' ')+wbtn('turnTile()','↻ Drehen')+' '+wbtn('removeTile();closeWin()','✖ Abreißen')+'</p>';
+  }
+  $('wt').textContent=o.n;if(h!==winHtml)$('wb').innerHTML=winHtml=h;$('win').style.display='flex';winBar();
+}
+function winBar(){if(!win)return;const t=S.tiles[win],p=win==='bench'?craft&&craft.p:t&&!isBelt(t)&&t.busy?t.p:null;$('wp').style.display=p==null||p===false?'none':'';if(p)$('wp').firstChild.style.width=p*100+'%'}
+$('wb').addEventListener('click',e=>{const a=e.target.dataset.a;if(!a||!win)return;const t=S.tiles[win];if(t){target={x:t.x,z:t.z}}new Function(a)();target=null;hud();winDraw()});
+// ---------- Maus: anklicken ----------
+function pickAt(mx,my){
+  if(!CAM)return null;const{x,y,z,F,as}=CAM,u=(mx/innerWidth*2-1)*as/F,v=(1-my/innerHeight*2)/F,d=[0,1,2].map(i=>x[i]*u+y[i]*v-z[i]);
+  const hit=(cx,cz,h)=>{let a=0,b=60;for(const[i,lo,hi]of[[0,cx,cx+1],[1,0,h],[2,cz,cz+1]]){const inv=1/(d[i]||1e-6);let p=(lo-eyeS[i])*inv,q=(hi-eyeS[i])*inv;if(p>q)[p,q]=[q,p];a=Math.max(a,p);b=Math.min(b,q)}return a<=b?a:null};
+  let best=null,bt=1e9;
+  for(const id of[...Object.keys(STATIONS),...Object.keys(S.tiles)]){const o=info_(id),t=hit(o.x,o.z,STATIONS[id]?1.7:isBelt(S.tiles[id])?.55:1.4);if(t!==null&&t<bt){bt=t;best=id}}
+  const g=d[1]<0?-eyeS[1]/d[1]:null,ground=g?{x:Math.floor(eyeS[0]+d[0]*g),z:Math.floor(eyeS[2]+d[2]*g)}:null;
+  return{id:best,ground};
+}
+function clickWorld(mx,my){
+  if(inMenu||S.over)return;const r=pickAt(mx,my);if(!r)return;
+  if(tool){if(line)return;const c=tool==='weg'&&r.id&&S.tiles[r.id]?S.tiles[r.id]:r.ground;if(!c)return;
+    if(Math.hypot(S.px-c.x-.5,S.pz-c.z-.5)>6)return say('Zu weit weg.');
+    if(c.x===Math.floor(S.px)&&c.z===Math.floor(S.pz))return say('Da stehst du selbst.');
+    target={x:c.x,z:c.z};place();target=null;return hud()}
+  if(!r.id)return closeWin();const o=info_(r.id);
+  if(Math.hypot(S.px-o.x-.5,S.pz-o.z-.5)>3)return say('Geh näher an '+o.n+' heran.');
+  face=Math.atan2(o.x+.5-S.px,o.z+.5-S.pz);openWin(r.id);
+}
+let down=null;
+cv.addEventListener('pointerdown',e=>down={x:e.clientX,y:e.clientY});
+cv.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<7&&e.button!==2)clickWorld(e.clientX,e.clientY);down=null});
+cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&!e.buttons){const r=!inMenu&&pickAt(e.clientX,e.clientY);cv.style.cursor=r&&r.id?'pointer':'default'}});
+addEventListener('wheel',e=>{if(e.target===cv)zoom=Math.max(1.8,Math.min(6,zoom+Math.sign(e.deltaY)*.35))},{passive:true});
+// ---------- Hauptmenü ----------
+function readSlot(n){try{return JSON.parse(localStorage.getItem('toyfactory3_'+n))}catch(e){return null}}
+function showMain(help){
+  if(playing&&!S.over)save();inMenu=true;keys={};closeWin();panel=null;ui();document.body.classList.add('menu');
+  $('main').innerHTML='<div><h1>🏭 Toy Factory</h1><div>China · Deine Spielzeugfabrik</div>'+(playing&&!S.over?'<button class="g big" data-m="hideMain()">▶ Weiterspielen</button>':'')+
+  (help?'<div class="row"><div><b>PC</b><small>WASD laufen · Shift rennen · Maus ziehen dreht die Kamera · Mausrad Zoom<br>Klick auf Sachen oder F: Fenster öffnen<br>1–9 Bauteil wählen, dann klicken · R drehen · G Linie ziehen · X abreißen · Esc zurück/Menü</small><b>Handy</b><small>Joystick laufen · wischen dreht · Sachen antippen</small></div></div>':'')+
+  [1,2,3].map(n=>{const d=readSlot(n);return row(`Speicherstand ${n}`,d?`Tag ${d.day} · ${d.money} ¥ · Kapitel ${(d.lvl||0)+1}`:'leer',d?`<button class="g" data-m="startSlot(${n})">Laden</button> <button data-m="delSlot(${n})">🗑</button>`:`<button class="g" data-m="startSlot(${n},true)">Neues Spiel</button>`)}).join('')+
+  `<button class="big" data-m="showMain(${!help})">❔ Steuerung</button><button class="big" data-m="muted=!muted;showMain(${!!help})">${muted?'🔇 Ton aus':'🔊 Ton an'}</button></div>`;
+  $('main').style.display='flex';
+}
+function hideMain(){inMenu=false;$('main').style.display='none';document.body.classList.remove('menu');ui()}
+function startSlot(n,fresh_){
+  slot=n;actHtml='';lastHtml='';target=null;line=false;tool=null;craft=null;parts=[];floats.forEach(f=>f.d.remove());floats=[];$('end').style.display='none';
+  if(fresh_||!load()){newGame();save()}
+  playing=true;face=0;yaw=0;hideMain();
+}
+function delSlot(n){if(!confirm('Speicherstand '+n+' wirklich löschen?'))return;try{localStorage.removeItem('toyfactory3_'+n)}catch(e){}if(n===slot){playing=false;S=fresh();newOffers()}showMain()}
+$('main').addEventListener('click',e=>{const m=e.target.dataset.m;if(m)new Function(m)()});
+function esc(){if(win)return closeWin();if(tool||panel){tool=null;line=false;panel=null;return ui()}showMain()}
+try{const old=localStorage.getItem('toyfactory3');if(old&&!localStorage.getItem('toyfactory3_1'))localStorage.setItem('toyfactory3_1',old)}catch(e){}
+S=fresh();newOffers();S.orders=[newOrder(),newOrder()];showMain();requestAnimationFrame(loop);
 </script></body></html>
