@@ -87,7 +87,7 @@ const hallW=()=>S.tech.halle?34:24,hallH=()=>S.tech.halle?26:18;
 const rnd=(a,b)=>a+Math.random()*(b-a),pick1=a=>a[Math.floor(Math.random()*a.length)];
 
 // ---------- Spiellogik ----------
-function fresh(){return{money:350,day:1,t:0,mat:{holz:8,plastik:0,stoff:0,chip:0,karton:0},stock:{},boxed:{},pending:{},orders:[],tiles:{},tech:{},staff:[],offers:[],px:8.5,pz:8.5,hand:[],bench:[],done:0,earned:0,over:false,lvl:0,made:0,via:0,viaBy:{},packed:0}}
+function fresh(){return{money:350,day:1,t:0,mat:{holz:8,plastik:0,stoff:0,chip:0,karton:0},stock:{},boxed:{},pending:{},orders:[],tiles:{},tech:{},staff:[],offers:[],px:8.5,pz:8.5,hand:[],bench:[],done:0,earned:0,over:false,rep:20,market:{},demand:{},loan:0,today:{in:0,out:0},report:null,lvl:0,made:0,via:0,viaBy:{},packed:0}}
 const season=()=>S.day%5===0?((S.day/5)%2?'Weihnachten':'Neujahrsfest'):null;
 function newOrder(){
   const types=Object.keys(TOY).filter(k=>!TOY[k].tech||S.tech[TOY[k].tech]);
@@ -95,12 +95,12 @@ function newOrder(){
   const boxed=!!S.tech.pack&&Math.random()<.35;
   const n=Math.max(2,Math.round((3+Math.random()*3+S.day/3)*(toy==='robo'?.6:1)));
   const sn=season();
-  return{toy,n,boxed,due:S.day+2+(TOY[toy].tech?1:0),pay:Math.round(n*TOY[toy].pay*(boxed?1.4:1.15)*(sn?1.5:1)),season:sn};
+  return{toy,n,boxed,due:S.day+2+(TOY[toy].tech?1:0),pay:Math.round(n*TOY[toy].pay*(boxed?1.4:1.15)*(sn?1.5:1)*demandOf(toy)*repBonus()),season:sn};
 }
 function newOffers(){S.offers=Array.from({length:3},()=>{const skill=1+Math.floor(Math.random()*3),role=pick1(Object.keys(ROLES));return{name:pick1(NAMES),role,skill,wage:12+skill*10,toy:'klotz',p:0,shirt:[rnd(.2,.9),rnd(.3,.8),rnd(.3,.9)]}})}
 function newGame(){S=fresh();newOffers();S.orders=[newOrder(),newOrder()];craft=null;tool=null;panel=null;parts=[];$('end').style.display='none';say('Willkommen! Hol Holz aus dem Rohstoffregal und bau an der Werkbank.');ui()}
 function save(){try{localStorage.setItem(slotKey(),JSON.stringify(S))}catch(e){}}
-function load(){try{const d=JSON.parse(localStorage.getItem(slotKey()));if(d&&d.tiles&&!d.over){S=Object.assign({lvl:0,made:0,via:0,viaBy:{},packed:0},d);say('Spielstand geladen – Tag '+S.day);return true}}catch(e){}return false}
+function load(){try{const d=JSON.parse(localStorage.getItem(slotKey()));if(d&&d.tiles&&!d.over){S=Object.assign({rep:20,market:{},demand:{},loan:0,today:{in:0,out:0},report:null,lvl:0,made:0,via:0,viaBy:{},packed:0},d);say('Spielstand geladen – Tag '+S.day);return true}}catch(e){}return false}
 
 let msgT=0;
 function say(s){$('msg').textContent=s;$('msg').style.opacity=1;msgT=4}
@@ -125,8 +125,16 @@ function fill(){const t=frontTile();if(!t)return;t.inv=t.inv||{};let n=0;S.hand=
   if(n){beep(350,.08);burst(t.x+.5,1.1,t.z+.5,[.9,.85,.6],8)}else say('Du hast nichts Passendes in der Hand.');ui()}
 function takeOut(){const t=frontTile();if(!t||!t.ready)return;if(S.hand.length>=handMax())return say('Deine Hände sind voll.');S.hand.push(t.ready);t.ready=null;t.busy=false;if(t.type==='pack')S.packed++;beep(650,.08);ui()}
 function cycleMat(){const t=frontTile(),k=Object.keys(MAT);t.mat=k[(k.indexOf(t.mat||'holz')+1)%k.length];beep(500,.05)}
-function order(m){const c=MAT[m].price*5;if(S.money<c)return say('Zu wenig Geld.');S.money-=c;S.pending[m]=(S.pending[m]||0)+5;beep(520);say('5× '+MAT[m].n+' bestellt – Lieferung morgen.');ui()}
-function deliver(i){const o=S.orders[i];if(!o||count(o)<o.n)return false;(o.boxed?S.boxed:S.stock)[o.toy]-=o.n;S.money+=o.pay;S.earned+=o.pay;S.done++;S.orders[i]=newOrder();truck=5;chime();burst(DEPOT.x+.5,1.3,DEPOT.z+.5,null,30,4);float('+'+o.pay+' ¥',DEPOT.x+.5,1.8,DEPOT.z+.5);say('Auftrag geliefert!');ui();return true}
+const priceOf=m=>Math.max(1,Math.round(MAT[m].price*(S.market[m]||1)));
+const demandOf=t=>S.demand[t]||1;
+const repBonus=()=>.9+S.rep*.004;
+const trend=f=>f>1.08?'📈':f<.92?'📉':'➖';
+function newMarket(){for(const k in MAT)S.market[k]=rnd(.7,1.4);for(const k in TOY)S.demand[k]=rnd(.8,1.3)}
+function borrow(){if(S.loan)return say('Du hast schon einen Kredit.');S.loan=575;S.money+=500;say('Kredit: +500 ¥. Rückzahlung 575 ¥.');beep(600,.2);ui()}
+function repay(){if(!S.loan||S.money<S.loan)return say('Zu wenig Geld zum Zurückzahlen.');S.money-=S.loan;S.today.out+=S.loan;S.loan=0;chime();say('Kredit abbezahlt.');ui()}
+function specialOrder(){const o=newOrder(),n=o.n*3;return{toy:o.toy,n,boxed:o.boxed,due:S.day+4,pay:Math.round(o.pay*3*1.4),season:season(),special:true}}
+function order(m){const c=priceOf(m)*5;if(S.money<c)return say('Zu wenig Geld.');S.money-=c;S.today.out+=c;S.pending[m]=(S.pending[m]||0)+5;beep(520);say('5× '+MAT[m].n+' bestellt – Lieferung morgen.');ui()}
+function deliver(i){const o=S.orders[i];if(!o||count(o)<o.n)return false;(o.boxed?S.boxed:S.stock)[o.toy]-=o.n;S.money+=o.pay;S.earned+=o.pay;S.done++;S.today.in+=o.pay;S.rep=Math.min(100,S.rep+(o.special?12:3));if(o.special)S.orders.splice(i,1);else S.orders[i]=newOrder();truck=5;chime();burst(DEPOT.x+.5,1.3,DEPOT.z+.5,null,30,4);float('+'+o.pay+' ¥',DEPOT.x+.5,1.8,DEPOT.z+.5);say('Auftrag geliefert!');ui();return true}
 function research(k){const t=TECH[k];if(S.tech[k]||S.money<t.c)return;if(S.lvl<3)return say('Forschung gibt es ab Kapitel 4.');if(k==='robo'&&!S.tech.auto)return say('Erst Kunststoffverarbeitung erforschen.');S.money-=t.c;S.tech[k]=true;chime();burst(S.px,1.8,S.pz,null,30,3);say(t.n+' erforscht!');ui()}
 function hire(i){const w=S.offers[i];if(!w)return;if(S.lvl<4)return say('Personal gibt es ab Kapitel 5.');if(S.staff.length>=4)return say('Maximal 4 Mitarbeiter.');if(S.money<w.wage*2)return say('Zu wenig Geld für die Einstellung.');S.money-=w.wage*2;S.staff.push(w);S.offers.splice(i,1);chime();say(w.name+' eingestellt.');ui()}
 function fire(i){S.staff.splice(i,1);ui()}
@@ -134,10 +142,12 @@ function job(i){const w=S.staff[i],t=Object.keys(TOY).filter(k=>!TOY[k].tech||S.
 function upkeep(){return 30+Object.values(S.tiles).filter(t=>!isBelt(t)).length*8+S.staff.reduce((a,w)=>a+w.wage,0)}
 
 function endDay(){
-  const cost=upkeep();S.money-=cost;S.day++;S.t=0;
+  const cost=upkeep(),interest=S.loan?15:0;S.money-=cost+interest;S.day++;S.t=0;newMarket();
   let got=0;for(const[m,n]of Object.entries(S.pending)){S.mat[m]+=n;got+=n}S.pending={};
-  let late=0;S.orders=S.orders.map(o=>{if(o.due<S.day){late++;S.money-=Math.round(o.pay*.15);return newOrder()}return o});
-  const max=Math.min(4,2+Math.floor(S.day/3));while(S.orders.length<max)S.orders.push(newOrder());
+  let late=0,fine=0;S.orders=S.orders.filter(o=>{if(o.due>=S.day)return true;late++;const f=Math.round(o.pay*.15);fine+=f;S.money-=f;S.rep=Math.max(0,S.rep-(o.special?15:8));return false});
+  S.report={day:S.day-1,in:S.today.in,out:S.today.out+cost+interest+fine,late};S.today={in:0,out:0};
+  const max=Math.min(4,2+Math.floor(S.day/3));while(S.orders.filter(o=>!o.special).length<max)S.orders.push(newOrder());
+  if(season()&&!S.orders.some(o=>o.special))S.orders.unshift(specialOrder());
   newOffers();beep(330,.4,'sine',.1);
   say('Tag '+S.day+': Kosten −'+cost+' ¥'+(got?' · '+got+' Rohstoffe geliefert':'')+(late?' · '+late+' Auftrag verpasst':'')+(season()?' · 🎉 '+season()+': 50 % Bonus!':''));
   if(S.money<-100){S.over=true;$('end').style.display='grid';try{localStorage.removeItem(slotKey())}catch(e){}}else save();
@@ -242,16 +252,17 @@ function sim(dt){
   goals();
   S.staff.forEach((w,i)=>{
     const rate=.5+w.skill*.25,p=workerPos(i);
+    const gain=()=>{w.xp=(w.xp||0)+1;if(w.skill<5&&w.xp>=w.skill*8){w.xp=0;w.skill++;w.wage+=10;chime();say(w.name+' ist jetzt Stufe '+w.skill+'!')}};
     if(w.role==='arbeiter'){
       const need=TOY[w.toy].need;
       if(!w.busy&&has(need)){take(need);w.busy=true;w.p=0;ui()}
-      if(w.busy&&(w.p+=dt*rate/6)>=1){w.busy=false;add({toy:w.toy});float('+1',p.x+.5,1.9,p.z+.5,'#8f8');ui()}
+      if(w.busy&&(w.p+=dt*rate/6)>=1){w.busy=false;add({toy:w.toy});gain();float('+1',p.x+.5,1.9,p.z+.5,'#8f8');ui()}
     }else if((w.p+=dt*rate/8)>=1){
       w.p=0;
       if(w.role==='logistik'){
-        const low=Object.keys(MAT).find(m=>{const used=Object.values(TOY).some(t=>t.need[m]&&(!t.tech||S.tech[t.tech]))||(m==='karton'&&S.tech.pack);return used&&S.mat[m]+(S.pending[m]||0)<5&&S.money>=MAT[m].price*5+50});
-        if(low)order(low);
-      }else S.orders.some((o,j)=>deliver(j));
+        const low=Object.keys(MAT).find(m=>{const used=Object.values(TOY).some(t=>t.need[m]&&(!t.tech||S.tech[t.tech]))||(m==='karton'&&S.tech.pack);return used&&S.mat[m]+(S.pending[m]||0)<5&&S.money>=priceOf(m)*5+50});
+        if(low){order(low);gain()}
+      }else if(S.orders.some((o,j)=>deliver(j)))gain();
     }
   });
 }
@@ -291,10 +302,10 @@ let lastHtml='';
 function ui(){
   $('menu').innerHTML=Object.entries(menus).map(([k,n])=>btn(`open_('${k}')`,n,false,panel===k?'g':'')).join('');
   let h='';
-  if(panel==='orders')h='<b>Aufträge</b>'+S.orders.map((o,i)=>row(`${o.season?'🧧 ':''}${o.n}× ${TOY[o.toy].n}${o.boxed?' 🎁 verpackt':''}`,`${o.pay} ¥ · bis Ende Tag ${o.due}`,btn(`deliver(${i})`,`Liefern ${Math.min(count(o),o.n)}/${o.n}`,count(o)<o.n,'g'))).join('');
+  if(panel==='orders')h='<b>Aufträge</b>'+S.orders.map((o,i)=>row(`${o.special?'⭐ GROSSAUFTRAG ':o.season?'🧧 ':''}${o.n}× ${TOY[o.toy].n}${o.boxed?' 🎁 verpackt':''}`,`${o.pay} ¥ · bis Ende Tag ${o.due}`,btn(`deliver(${i})`,`Liefern ${Math.min(count(o),o.n)}/${o.n}`,count(o)<o.n,'g'))).join('');
   if(panel==='build')h='<b>Bauen</b><small> · 8 ¥ Strom pro Maschine und Tag</small>'+Object.entries(BUILD).map(([k,b])=>{const early=b.lvl>S.lvl,locked=early||b.tech&&!S.tech[b.tech];return row(b.n,early?'🔒 ab Kapitel '+(b.lvl+1):locked?'🔒 Forschung: '+TECH[b.tech].n:b.toy?partText(b)+' → '+nameOf(b.toy):k==='zufuhr'?'holt Rohstoffe aus dem Regal aufs Band':k==='pack'?'Spielzeug + Karton → Geschenk':k==='weiche'?'verteilt auf bis zu 3 Bänder':'transportiert Spielzeug',btn(`pickTool('${k}')`,b.cost+' ¥',locked||S.money<b.cost))}).join('')+row('Abreißen','50 % zurück',btn("pickTool('weg')",'Wählen'));
-  if(panel==='store')h='<b>Rohstoffe</b><small> · Lieferung am nächsten Tag</small>'+Object.entries(MAT).map(([k,m])=>row(`${m.n}: ${S.mat[k]}`,S.pending[k]?'unterwegs: '+S.pending[k]:'',btn(`order('${k}')`,`+5 · ${m.price*5} ¥`,S.money<m.price*5))).join('')+'<br><b>Fertige Spielzeuge</b>'+Object.entries(TOY).map(([k,t])=>row(t.n,`lose ${S.stock[k]||0} · verpackt ${S.boxed[k]||0}`,'')).join('');
-  if(panel==='staff')h='<b>Mitarbeiter</b> '+S.staff.length+'/4'+S.staff.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${w.wage} ¥/Tag`,(w.role==='arbeiter'?btn(`job(${i})`,TOY[w.toy].n):'')+' '+btn(`fire(${i})`,'✖'))).join('')+'<br><br><b>Bewerber</b>'+S.offers.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${w.wage} ¥/Tag · ${w.role==='arbeiter'?'stellt Spielzeug her':w.role==='logistik'?'bestellt Rohstoffe nach':'liefert Aufträge aus'}`,btn(`hire(${i})`,w.wage*2+' ¥',S.staff.length>=4||S.money<w.wage*2,'g'))).join('');
+  if(panel==='store')h='<b>Rohstoffe</b><small> · Lieferung am nächsten Tag</small>'+Object.entries(MAT).map(([k,m])=>row(`${m.n}: ${S.mat[k]}`,S.pending[k]?'unterwegs: '+S.pending[k]:'',btn(`order('${k}')`,`+5 · ${priceOf(k)*5} ¥ ${trend(S.market[k]||1)}`,S.money<priceOf(k)*5))).join('')+'<br><b>Fertige Spielzeuge</b>'+Object.entries(TOY).map(([k,t])=>row(t.n,`lose ${S.stock[k]||0} · verpackt ${S.boxed[k]||0}`,'')).join('');
+  if(panel==='staff')h='<b>Mitarbeiter</b> '+S.staff.length+'/4'+S.staff.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${w.wage} ¥/Tag · Erfahrung ${w.skill>=5?'max':(w.xp||0)+'/'+w.skill*8}`,(w.role==='arbeiter'?btn(`job(${i})`,TOY[w.toy].n):'')+' '+btn(`fire(${i})`,'✖'))).join('')+'<br><br><b>Bewerber</b>'+S.offers.map((w,i)=>row(`${w.name} ${'★'.repeat(w.skill)}`,`${ROLES[w.role]} · ${w.wage} ¥/Tag · ${w.role==='arbeiter'?'stellt Spielzeug her':w.role==='logistik'?'bestellt Rohstoffe nach':'liefert Aufträge aus'}`,btn(`hire(${i})`,w.wage*2+' ¥',S.staff.length>=4||S.money<w.wage*2,'g'))).join('');
   if(panel==='tech')h='<b>Forschung & Ausbau</b>'+Object.entries(TECH).map(([k,t])=>row(t.n,t.d,S.tech[k]?'✅':btn(`research('${k}')`,t.c+' ¥',S.money<t.c,'g'))).join('');
   if(panel==='opt')h='<b>Optionen</b>'+row('Ton','',btn('muted=!muted;ui()',muted?'Aus':'An'))+row('Feierabend','Sofort zum nächsten Tag',btn('endDay()','Schlafen'))+row('Hauptmenü','Speichert und pausiert',btn('showMain()','Menü'))+row('Speichern','Passiert auch automatisch',btn("save();say('Gespeichert.')",'Speichern'))+'';
   if(h!==lastHtml){$('panel').innerHTML=lastHtml=h}
@@ -304,7 +315,7 @@ function ui(){
 let actHtml='';
 function hud(){
   const h=8+S.t/DAY*14,o=S.orders;
-  $('hud').innerHTML=`<b>💴 ${S.money} ¥</b><br>Tag ${S.day} · ${Math.floor(h)}:${String(Math.floor(h%1*6)*10).padStart(2,'0')}<div id="bar"><i style="width:${S.t/DAY*100}%"></i></div>✋ ${S.hand.length?Object.entries(S.hand.reduce((o,i)=>{const n=nameOf(i.toy)+(i.boxed?' 🎁':'');o[n]=(o[n]||0)+1;return o},{})).map(([n,c])=>c+'× '+n).join(', '):'leer'} (max. ${handMax()})<br>Kosten heute: ${upkeep()} ¥${GOALS[S.lvl]?`<div style="max-width:200px;margin-top:5px;color:#8fe3ff">🎯 ${S.lvl+1}/${GOALS.length}: ${GOALS[S.lvl].t} (${Math.min(GOALS[S.lvl].v(),GOALS[S.lvl].n)}/${GOALS[S.lvl].n})</div>`:'<br>🏆 Alle Kapitel geschafft'}${season()?'<br>🎉 '+season():''}`;
+  $('hud').innerHTML=`<b>💴 ${S.money} ¥</b><br>Tag ${S.day} · ${Math.floor(h)}:${String(Math.floor(h%1*6)*10).padStart(2,'0')}<div id="bar"><i style="width:${S.t/DAY*100}%"></i></div>✋ ${S.hand.length?Object.entries(S.hand.reduce((o,i)=>{const n=nameOf(i.toy)+(i.boxed?' 🎁':'');o[n]=(o[n]||0)+1;return o},{})).map(([n,c])=>c+'× '+n).join(', '):'leer'} (max. ${handMax()})<br>Ruf ${'⭐'.repeat(1+Math.floor(S.rep/25))} · Kosten: ${upkeep()} ¥${GOALS[S.lvl]?`<div style="max-width:200px;margin-top:5px;color:#8fe3ff">🎯 ${S.lvl+1}/${GOALS.length}: ${GOALS[S.lvl].t} (${Math.min(GOALS[S.lvl].v(),GOALS[S.lvl].n)}/${GOALS[S.lvl].n})</div>`:'<br>🏆 Alle Kapitel geschafft'}${season()?'<br>🎉 '+season():''}`;
   const a=[];let info='';
   const t=frontTile();
   if(tool&&line){a.push(['endLine()','🏁 Linie beenden','g']);info='Lauf den Weg ab. Zum Schluss zum Ziel schauen.'}
@@ -487,7 +498,6 @@ function extras(time,dt){
   const W=hallW(),cx=3+(Math.sin(time*.13)*.5+.5)*(W-6);
   box(cx,3.75,hallH()/2,.25,.2,hallH(),GOLD);const cz=hallH()/2+Math.sin(time*.21)*hallH()*.3;box(cx,3.55,cz,.5,.2,.5,DARK);box(cx,3.15,cz,.03,.6,.03,DARK);box(cx,2.8,cz,.3,.12,.3,RED);
   for(const[x,y,r,d]of[[12,2.9,.55,1],[13,2.55,.35,-1.6]]){push();move(x,y,.2);rx(PI/2);ry(time*d*.6);cyl(0,0,0,r,.08,GOLD,18);for(let i=0;i<10;i++){push();ry(i*PI/5);box(0,0,r+.05,.12,.08,.12,GOLD);pop()}cyl(0,0,0,.09,.14,RED,8);pop()}
-  if(Math.random()<dt*4)smoke(PC.x+.85,.9,PC.z+.55);
   minimap();
 }
 function minimap(){
@@ -512,10 +522,17 @@ function stations(time){
   push();move(PC.x+.5,0,PC.z+.5);shadow(0,0,.7);box(0,.7,0,1,.07,.65,WOOD);for(const x of[-.45,.45])box(x,.34,0,.08,.68,.55,DARK);
   box(0,.82,-.1,.08,.18,.08,DARK);box(0,1.12,-.1,.7,.46,.06,DARK);box(0,1.12,-.065,.62,.38,.01,[.15,.35,.55],1);for(let i=0;i<4;i++)box(-.2+i*.13,1.02+Math.abs(Math.sin(time+i))*.1,-.055,.07,.06+Math.abs(Math.sin(time+i))*.2,.005,[.3,1,.6],1);
   box(0,.75,.18,.5,.03,.16,CREAM);cyl(.35,.8,.05,.06,.1,RED);pop();
-  // Mitarbeiter
+  // Mitarbeiter: laufen zwischen Arbeitsplatz und Ziel hin und her
   S.staff.forEach((w,i)=>{const p=workerPos(i);push();move(p.x+.1,0,p.z+.5);shadow(0,0,.5);box(0,.68,0,.55,.08,.9,WOOD);for(const z of[-.38,.38])box(0,.33,z,.45,.66,.07,DARK);
-    if(w.role==='arbeiter'&&w.busy){move(0,.72,0);toyModel(w.toy,.4+w.p*.6)}else if(w.role==='logistik')box(0,.84,0,.3,.24,.4,[.7,.55,.35]);else if(w.role==='verkauf')box(0,.73,0,.3,.03,.4,CREAM);pop();
-    person(p.x+.72,p.z+.5,-PI/2,w.shirt,0,0,w.role!=='arbeiter'||w.busy,time+i,w.role==='arbeiter'?GOLD:null,[.08,.06,.06])});
+    if(w.role==='arbeiter'&&w.busy&&w.p<.55){move(0,.72,0);toyModel(w.toy,.4+w.p)}else if(w.role!=='arbeiter')box(0,.74,0,.3,.04,.4,CREAM);pop();
+    const goal=w.role==='logistik'?RAW:DEPOT,home=[p.x+.75,p.z+.5],end=[goal.x+.5,goal.z+1.5];
+    let k=0,back=false,walking=false;
+    if(w.role!=='arbeiter'||w.busy){const q=w.role==='arbeiter'?Math.max(0,(w.p-.55)/.45):w.p;if(q>0){walking=true;back=q>.5;k=back?2-q*2:q*2}}
+    const x=home[0]+(end[0]-home[0])*k,z=home[1]+(end[1]-home[1])*k,a=walking?Math.atan2(end[0]-home[0],end[1]-home[1])+(back?PI:0):-PI/2;
+    const carry=walking&&(w.role==='logistik'?back:!back);
+    person(x,z,a,w.shirt,walking?time*7+i:0,walking?.9:0,!walking&&w.busy,time+i,w.role==='arbeiter'?GOLD:null,[.08,.06,.06],carry);
+    if(carry){push();move(x,0,z);ry(a);move(0,.9,.46);toyModel(w.role==='logistik'?'karton':w.toy,.75);pop()}
+    w.at=[x,z]});
 }
 
 let M=[];const eyeS=[0,3,0];
@@ -564,7 +581,7 @@ function draw(time,dt){
   gl.uniformMatrix4fv(U.m,false,M);gl.uniform3f(U.sun,.42,.8,.43);gl.uniform3fv(U.sky,sky);gl.uniform3fv(U.eye,eyeS);gl.uniform3fv(U.fog,fog);gl.uniform1f(U.night,night);
   still.draw();dyn.draw();
   tag('r','🧱 Rohstoffe',RAW.x+.5,1.95,RAW.z+.5);tag('b','🔧 Werkbank',BENCH.x+.5,1.85,BENCH.z+.5);tag('d','📦 Lager',DEPOT.x+.5,1.95,DEPOT.z+.5);tag('p','💻 Büro',PC.x+.5,1.75,PC.z+.5);
-  for(let i=0;i<4;i++){const s=S.staff[i],p=workerPos(i);tag('w'+i,s?s.name:'',p.x+.7,2,p.z+.5);if(!s)tags['w'+i].style.display='none'}
+  for(let i=0;i<4;i++){const s=S.staff[i],p=workerPos(i);tag('w'+i,s?s.name+' '+'★'.repeat(s.skill):'',s&&s.at?s.at[0]:p.x+.7,2,s&&s.at?s.at[1]:p.z+.5);if(!s)tags['w'+i].style.display='none'}
   for(const f of floats){f.life-=dt;const p=project(f.x,f.y+(1.6-f.life)*.6,f.z);if(p){f.d.style.left=p[0]+'px';f.d.style.top=p[1]+'px';f.d.style.opacity=Math.min(1,f.life)}if(f.life<=0)f.d.remove()}
   floats=floats.filter(f=>f.life>0);
 }
@@ -612,10 +629,10 @@ const handText=()=>S.hand.length?S.hand.map(i=>(i.boxed?'🎁':'')+ICON[i.toy]).
 function winDraw(){
   if(!win)return;const o=info_(win);if(!o||Math.hypot(S.px-o.x-.5,S.pz-o.z-.5)>3.2)return closeWin();
   let h=`<div>✋ In der Hand: ${handText()} (max. ${handMax()})</div>`;const full=S.hand.length>=handMax();
-  if(win==='raw')h+='<div class="cards">'+Object.entries(MAT).map(([k,m])=>card(ICON[k],m.n,`im Regal: ${S.mat[k]}${S.pending[k]?' · kommt: '+S.pending[k]:''}`,wbtn(`grab('${k}')`,'Nehmen',full||S.mat[k]<1,'g')+' '+wbtn(`order('${k}')`,`+5 (${m.price*5}¥)`,S.money<m.price*5))).join('')+'</div>'+wbtn('dropAll()','↩ Alles zurücklegen',!S.hand.length);
+  if(win==='raw')h+='<div class="cards">'+Object.entries(MAT).map(([k,m])=>card(ICON[k],m.n,`im Regal: ${S.mat[k]}${S.pending[k]?' · kommt: '+S.pending[k]:''}`,wbtn(`grab('${k}')`,'Nehmen',full||S.mat[k]<1,'g')+' '+wbtn(`order('${k}')`,`+5 (${priceOf(k)*5}¥) ${trend(S.market[k]||1)}`,S.money<priceOf(k)*5))).join('')+'</div>'+wbtn('dropAll()','↩ Alles zurücklegen',!S.hand.length);
   else if(win==='bench')h+=(craft?`<p>Du baust: ${TOY[craft.toy].n} …</p>`:'')+'<div class="cards">'+Object.entries(TOY).map(([k,t])=>{const open=!t.tech||S.tech[t.tech];return card(ICON[k],t.n,open?needText(t.need):'🔒 '+TECH[t.tech].n,wbtn(`startCraft('${k}')`,'🔧 Bauen',!open||!!craft||!canCraft(k),'g'))}).join('')+'</div>'+(S.bench.length?wbtn('benchTake()','✋ Vom Tisch nehmen',full,'g'):'<small>Rohstoffe zuerst aus dem Regal holen.</small>');
-  else if(win==='depot')h+=wbtn('store()','📥 Alles einlagern',!S.hand.length,'g')+'<div class="cards">'+Object.entries(TOY).map(([k,t])=>card(ICON[k],t.n,`lose ${S.stock[k]||0}<br>verpackt ${S.boxed[k]||0}`,'')).join('')+'</div><h2>Aufträge</h2>'+S.orders.map((q,i)=>row(`${q.n}× ${TOY[q.toy].n}${q.boxed?' 🎁':''}`,`${q.pay} ¥ · bis Ende Tag ${q.due}`,wbtn(`deliver(${i})`,`🚚 ${Math.min(count(q),q.n)}/${q.n}`,count(q)<q.n,'g'))).join('');
-  else if(win==='pc')h+='<p>Was willst du tun?</p>'+[['store','📦 Rohstoffe bestellen'],['orders','📋 Aufträge ansehen'],['staff','👷 Personal'],['tech','🔬 Forschung']].map(([k,n])=>wbtn(`closeWin();open_('${k}')`,n)).join(' ')+`<p>Kosten heute: ${upkeep()} ¥</p>`+wbtn('closeWin();endDay()','🌙 Feierabend');
+  else if(win==='depot')h+=wbtn('store()','📥 Alles einlagern',!S.hand.length,'g')+'<div class="cards">'+Object.entries(TOY).map(([k,t])=>card(ICON[k],t.n,`lose ${S.stock[k]||0}<br>verpackt ${S.boxed[k]||0}`,'')).join('')+'</div><h2>Aufträge</h2>'+S.orders.map((q,i)=>row(`${q.special?'⭐ ':''}${q.n}× ${TOY[q.toy].n}${q.boxed?' 🎁':''}`,`${q.pay} ¥ · bis Ende Tag ${q.due}`,wbtn(`deliver(${i})`,`🚚 ${Math.min(count(q),q.n)}/${q.n}`,count(q)<q.n,'g'))).join('');
+  else if(win==='pc')h+='<p>Was willst du tun?</p>'+[['store','📦 Rohstoffe bestellen'],['orders','📋 Aufträge ansehen'],['staff','👷 Personal'],['tech','🔬 Forschung']].map(([k,n])=>wbtn(`closeWin();open_('${k}')`,n)).join(' ')+`<p>Kosten heute: ${upkeep()} ¥ · Ruf: ${S.rep}/100 (Bezahlung ×${repBonus().toFixed(2)})</p>`+(S.report?`<p><b>Bericht Tag ${S.report.day}</b><br>Einnahmen ${S.report.in} ¥ · Ausgaben ${S.report.out} ¥ · Ergebnis ${S.report.in-S.report.out} ¥${S.report.late?` · ${S.report.late} verpasst`:''}</p>`:'')+'<p><b>Nachfrage heute</b><br>'+Object.entries(TOY).filter(([k,t])=>!t.tech||S.tech[t.tech]).map(([k,t])=>`${ICON[k]} ${trend(demandOf(k))}`).join(' &nbsp; ')+'</p><p>'+(S.loan?wbtn('repay()',`🏦 Kredit zurückzahlen (${S.loan} ¥)`,S.money<S.loan,'g'):wbtn('borrow()','🏦 Kredit: 500 ¥ (15 ¥ Zinsen/Tag)'))+'</p>'+wbtn('closeWin();endDay()','🌙 Feierabend');
   else{const t=S.tiles[win],b=BUILD[t.type];
     if(isBelt(t))h+=`<p>${t.type==='weiche'?'Verteilt Teile abwechselnd auf bis zu 3 Bänder.':'Transportiert Teile in Pfeilrichtung.'}${t.item?' Geladen: '+ICON[t.item.toy]:''}</p>`;
     else if(t.type==='zufuhr')h+='<p>Welchen Rohstoff soll er aufs Band legen?</p><div class="cards">'+Object.entries(MAT).map(([k,m])=>card(ICON[k],m.n,`im Regal: ${S.mat[k]}`,wbtn(`S.tiles['${win}'].mat='${k}'`,(t.mat||'holz')===k?'✔ Gewählt':'Wählen',false,(t.mat||'holz')===k?'g':''))).join('')+'</div>';
@@ -657,7 +674,7 @@ function showMain(help){
   $('main').innerHTML='<div><h1>🏭 Toy Factory</h1><div>China · Deine Spielzeugfabrik</div>'+(playing&&!S.over?'<button class="g big" data-m="hideMain()">▶ Weiterspielen</button>':'')+
   (help?'<div class="row"><div><b>PC</b><small>WASD laufen · Shift rennen · Maus ziehen dreht die Kamera · Mausrad Zoom<br>Klick auf Sachen oder F: Fenster öffnen<br>1–9 Bauteil wählen, dann klicken · R drehen · G Linie ziehen · X abreißen · Esc zurück/Menü</small><b>Handy</b><small>Joystick laufen · wischen dreht · Sachen antippen</small></div></div>':'')+
   [1,2,3].map(n=>{const d=readSlot(n);return row(`Speicherstand ${n}`,d?`Tag ${d.day} · ${d.money} ¥ · Kapitel ${(d.lvl||0)+1}`:'leer',d?`<button class="g" data-m="startSlot(${n})">Laden</button> <button data-m="delSlot(${n})">🗑</button>`:`<button class="g" data-m="startSlot(${n},true)">Neues Spiel</button>`)}).join('')+
-  `<button class="big" data-m="showMain(${!help})">❔ Steuerung</button><button class="big" data-m="muted=!muted;showMain(${!!help})">${muted?'🔇 Ton aus':'🔊 Ton an'}</button></div><div style="position:fixed;left:10px;bottom:8px;font-size:12px;color:#aab3d0">v1.0</div>`;
+  `<button class="big" data-m="showMain(${!help})">❔ Steuerung</button><button class="big" data-m="muted=!muted;showMain(${!!help})">${muted?'🔇 Ton aus':'🔊 Ton an'}</button></div><div style="position:fixed;left:10px;bottom:8px;font-size:12px;color:#aab3d0">v2.0</div>`;
   $('main').style.display='flex';
 }
 function hideMain(){inMenu=false;$('main').style.display='none';document.body.classList.remove('menu');ui()}

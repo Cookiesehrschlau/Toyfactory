@@ -9,6 +9,8 @@ Du führst eine kleine Spielzeugfabrik in China und verdienst Geld mit Spielzeug
 ## Was das Spiel beinhaltet
 
 - 3D-Fabrikhalle mit Kamera in der dritten Person, Animationen und Effekten
+- Wirtschaft: schwankende Preise und Nachfrage, Ruf, Kredit, Tagesbericht, Großaufträge
+- Mitarbeiter laufen sichtbar, sammeln Erfahrung und steigen auf
 - Hauptmenü mit 3 Speicherständen
 - Sachen anklicken öffnet ein Fenster (Werkbank, Regal, Lager, Maschinen)
 - Handarbeit: Rohstoffe und Spielzeuge selbst tragen; automatisch geht es nur mit Zuführer und Fließband
